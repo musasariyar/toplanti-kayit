@@ -1,0 +1,3 @@
+# NVIDIA kart için CUDA kütüphaneleri (başlatıcı nvidia-smi bulursa kendisi kurar)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*

@@ -1,0 +1,4 @@
+# Mac: ses ve ekran ffmpeg ile (brew install ffmpeg); yazıya döküm Apple Silicon'da mlx-whisper, Intel Mac'te faster-whisper
+numpy
+mlx-whisper; platform_machine == "arm64"
+faster-whisper; platform_machine != "arm64"

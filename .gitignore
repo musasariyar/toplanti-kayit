@@ -1,0 +1,14 @@
+# kişisel / makineye özel
+ayarlar.json
+kayit_gunlugu.jsonl
+terimler.txt
+duzeltmeler.txt
+# büyük dosyalar: modeller ilk kullanımda iner, Windows paketi ayrı dağıtılır
+modeller/
+windows_paket/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.wav
+*.zip

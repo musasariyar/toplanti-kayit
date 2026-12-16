@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Toplantı Kaydı</title>
+<style>
+ body{font-family:-apple-system,Segoe UI,sans-serif;max-width:520px;margin:30px auto;padding:0 16px;color:#222}
+ h1{font-size:20px} label{display:block;margin:12px 0 4px;font-weight:600;font-size:14px}
+ select,input[type=text]{width:100%;padding:7px;font-size:14px;box-sizing:border-box}
+ .r label{font-weight:400;display:flex;gap:6px;margin:4px 0}
+ .b{display:flex;gap:10px;margin:20px 0}
+ button{flex:1;padding:14px;font-size:17px;border:0;border-radius:8px;cursor:pointer;color:#fff}
+ #bas{background:#c62828} #dur{background:#444} button:disabled{opacity:.35;cursor:default}
+ #durum{white-space:pre-wrap;background:#f3f3f3;padding:10px;border-radius:6px;font-size:14px}
+ .m{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px} .m span{width:80px}
+ .bar{flex:1;height:14px;background:#e5e5e5;border-radius:7px;overflow:hidden}
+ .bar div{height:100%;width:0;background:linear-gradient(90deg,#2e7d32 0 70%,#f9a825 70% 90%,#c62828 90%);background-size:var(--w) 100%;transition:width .08s}
+</style></head><body>
+<h1>Toplantı Kaydı</h1>
+<label>Mikrofon (ben)</label><select id="mik"></select>
+<label id="hopL">Sistem sesi / hoparlör</label><select id="hop"></select>
+<label>Ekran görüntüsü</label>
+<div style="display:flex;gap:8px;align-items:center"><select id="ekr" style="flex:1"></select>
+ <span style="font-size:13px">her</span><input type="number" id="aralik" min="2" max="300" style="width:60px;padding:6px"><span style="font-size:13px">sn</span></div>
+<label>Kayıt bitince</label>
+<div class="r">
+ <label><input type="radio" name="sonra" value="zip"> Zip hazırla (sesler + ekran kareleri + günlük) — Claude'a verilecek</label>
+ <label class="mac"><input type="radio" name="sonra" value="kuyruk"> Mac kuyruğuna bırak (ssd_kuyruk.sh işler; ekran kareleri alınmaz)</label>
+ <label class="mac"><input type="radio" name="sonra" value="claude"> Claude'u hemen çalıştır (claude -p)</label>
+</div>
+<div id="zipAyar">
+<label>Yazıya döküm</label>
+<div class="r">
+ <label><input type="radio" name="dokum" value="mac"> Sonra Mac'te (zip'e yalnızca ses ve kareler girer)</label>
+ <label><input type="radio" name="dokum" value="burada"> Bu bilgisayarda, kayıt bitince</label>
+</div>
+<label>Model (yazıya döküm burada yapılırsa)</label><select id="model"></select>
+<label>Zip klasörü</label><input type="text" id="cikti">
+</div>
+<div id="kuyrukAyar"><label>Kuyruk klasörü</label><input type="text" id="kuyruk"></div>
+<div class="b"><button id="bas">● Başlat</button><button id="dur" disabled>■ Durdur</button></div>
+<div class="m"><span>Ben</span><div class="bar"><div id="sv_ben"></div></div></div>
+<div class="m"><span>Diğerleri</span><div class="bar"><div id="sv_diger"></div></div></div>
+<div id="durum">Cihazlar yükleniyor…</div>
+<div id="islerKutu" style="display:none;margin-top:12px"><label>İşler</label>
+<table id="isler" style="width:100%;font-size:12px;border-collapse:collapse"></table>
+<div style="font-size:11px;opacity:.7;margin-top:4px">Ayrıntılı günlük: zip klasöründeki <b>kayit_gunlugu.txt</b></div></div>
+<script>
+const $=id=>document.getElementById(id);
+function doldur(s,l,v){s.innerHTML="";for(const x of l){const o=document.createElement("option");o.textContent=x;s.appendChild(o)}s.value=v}
+async function post(p,b){const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});return r.json()}
+fetch("/cihazlar").then(r=>r.json()).then(c=>{
+ doldur($("mik"),c.mik,c.sec.mik);doldur($("hop"),c.hop,c.sec.hop);doldur($("ekr"),c.ekr,c.sec.ekr);
+ $("kuyruk").value=c.sec.kuyruk;$("cikti").value=c.sec.cikti;$("aralik").value=c.sec.aralik;
+ doldur($("model"),c.modeller,c.sec.model);
+ if(c.win){for(const e of document.querySelectorAll(".mac"))e.remove();if(c.sec.sonra!="zip")c.sec.sonra="zip"}
+ (document.querySelector(`input[name=sonra][value=${c.sec.sonra}]`)||{}).checked=true;
+ (document.querySelector(`input[name=dokum][value=${c.sec.dokum}]`)||{}).checked=true;goster();
+ $("hopL").textContent=c.win?"Hoparlör (loopback)":"Sistem sesi (BlackHole)";$("durum").textContent="Hazır.";
+});
+$("bas").onclick=async()=>{const r=await post("/baslat",{mik:$("mik").value,hop:$("hop").value,ekr:$("ekr").value,
+ kuyruk:$("kuyruk").value,sonra:document.querySelector("input[name=sonra]:checked").value,
+ dokum:document.querySelector("input[name=dokum]:checked").value,model:$("model").value,aralik:+$("aralik").value,cikti:$("cikti").value});if(r.hata)alert(r.hata);guncelle()};
+function goster(){const z=document.querySelector("input[name=sonra]:checked").value=="zip";
+ $("zipAyar").style.display=z?"":"none";$("kuyrukAyar").style.display=z?"none":""}
+for(const r of document.querySelectorAll("input[name=sonra]"))r.onchange=goster;
+$("dur").onclick=async()=>{await post("/durdur");guncelle()};
+async function guncelle(){try{const d=await (await fetch("/durum")).json();$("durum").textContent=d.mesaj;
+ $("bas").disabled=d.kayit||d.mesgul;$("dur").disabled=!d.kayit;
+ for(const i of document.querySelectorAll("select,input"))i.disabled=d.kayit||d.mesgul}catch(e){$("durum").textContent="Sunucu kapalı."}}
+setInterval(guncelle,1000);
+const RENK={"sırada":"#888","dökülüyor":"#2a6fdb","bitti":"#1a8a3a","hata":"#c62828"};
+async function isler(){try{const l=await (await fetch("/isler")).json();$("islerKutu").style.display=l.length?"":"none";
+ $("isler").innerHTML=l.map(i=>`<tr style="border-top:1px solid #ddd"><td style="padding:3px 4px;white-space:nowrap">${i.ad}</td>
+ <td style="color:${RENK[i.durum]||"#000"};font-weight:600;padding:3px 4px">${i.durum}</td>
+ <td style="padding:3px 4px">${(i.mesaj||"").replace(/</g,"&lt;")}</td>
+ <td style="padding:3px 4px;white-space:nowrap">${(i.dokum=="burada"&&(i.durum=="sırada"||i.durum=="dökülüyor"))?`<button style="font-size:11px;padding:2px 6px" onclick="mace('${i.ad}')">Sonra Mac'te</button>`:""}</td></tr>`).join("")}catch(e){}}
+async function mace(ad){if(!confirm(ad+" kaydının yazıya dökümü durdurulsun mu? Ses ve kareler zip'lenir, döküm Mac'te yapılır."))return;await post("/dokum_iptal",{ad});isler()}
+setInterval(isler,2000);
+// dB ölçeği: -60 dB = boş, 0 dB = dolu
+async function seviyeler(){try{const s=await (await fetch("/seviye")).json();for(const k of ["ben","diger"]){const e=$("sv_"+k),v=s[k]||0;
+ const p=v>0?Math.max(0,Math.min(100,(20*Math.log10(v)+60)/60*100)):0;e.style.width=p+"%";e.style.setProperty("--w",(p?10000/p:100)+"%")}}catch(e){}
+ setTimeout(seviyeler,150)}
+seviyeler();
+</script></body></html>

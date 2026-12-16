@@ -1,0 +1,4 @@
+# Windows: ses (WASAPI), yazıya döküm (faster-whisper; CPU, NVIDIA kart varsa GPU)
+soundcard
+numpy
+faster-whisper
