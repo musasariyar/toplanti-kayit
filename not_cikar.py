@@ -387,7 +387,28 @@ def video_ac(yol, durum=yazdir):
     return klasor, ad
 
 
+def bol(yol):
+    """'<zip>::<alt klasör>' biçimi: çok kayıtlı zip'te tek kayıt."""
+    return yol.split("::", 1) if "::" in yol else (yol, None)
+
+
+def kayit_klasorleri(zip_yol):
+    """Zip içindeki kayıt klasörleri (wav ya da kayit_log.json içerenler), göreli yollar."""
+    with zipfile.ZipFile(zip_yol) as z:
+        return sorted({os.path.dirname(x) for x in z.namelist() if x.endswith((".wav", "kayit_log.json"))})
+
+
+def eski_gecicileri_sil(gun=1):
+    """Yarıda kalan işlerden kalan geçici not_* klasörlerini siler (arayüz açılışında, iş yokken)."""
+    for d in glob.glob(os.path.join(tempfile.gettempdir(), "not_*")):
+        try:
+            if os.path.isdir(d) and time.time() - os.path.getmtime(d) > gun * 86400: shutil.rmtree(d, ignore_errors=True)
+        except OSError: pass
+
+
 def not_klasoru(yol):
+    yol, alt = bol(yol)
+    if alt: return os.path.join(os.path.dirname(os.path.abspath(yol)), os.path.basename(alt.rstrip("/")) + "_not")
     ad = os.path.splitext(os.path.basename(yol.rstrip("/\\")))[0]
     if NOT_KLASORU and yol.lower().endswith(VIDEO): return os.path.join(NOT_KLASORU, ad + "_not")
     return os.path.join(os.path.dirname(os.path.abspath(yol.rstrip("/\\"))), ad + "_not")
@@ -395,6 +416,7 @@ def not_klasoru(yol):
 
 def ac(yol, durum=yazdir):
     """Zip'i geçici klasöre açar; kaydın klasörünü (wav/txt/kareler'in olduğu yer) ve adını döndürür. Video da olabilir."""
+    yol, alt = bol(yol)
     if os.path.isfile(yol) and yol.lower().endswith(VIDEO):
         return video_ac(yol, durum)
     if os.path.isdir(yol):
@@ -403,6 +425,8 @@ def ac(yol, durum=yazdir):
         kok = tempfile.mkdtemp(prefix="not_")
         with zipfile.ZipFile(yol) as z:
             z.extractall(kok)
+    if alt:
+        return os.path.join(kok, alt), os.path.basename(alt.rstrip("/"))
     adaylar = [os.path.dirname(f) for f in glob.glob(os.path.join(kok, "**", "*.wav"), recursive=True)
                + glob.glob(os.path.join(kok, "**", "kayit_log.json"), recursive=True)
                + glob.glob(os.path.join(kok, "**", "*.txt"), recursive=True)]
@@ -413,7 +437,8 @@ def ac(yol, durum=yazdir):
 
 def transkript(klasor, ad, whisper_model, durum):
     """'[SS:DD:ss] Konuşan: metin' satırları. Zip'te yoksa sesler burada yazıya dökülür ve klasöre kaydedilir."""
-    hazir = [f for f in glob.glob(os.path.join(klasor, "*.txt")) if not os.path.basename(f).startswith("kayit_")]
+    hazir = [f for f in glob.glob(os.path.join(klasor, "*.txt")) if not os.path.basename(f).startswith("kayit_")
+             and open(f, encoding="utf-8", errors="ignore").read().strip()]  # boş transkript hazır sayılmaz
     if hazir:
         return open(hazir[0], encoding="utf-8").read()
     log = {}
@@ -430,7 +455,7 @@ def transkript(klasor, ad, whisper_model, durum):
         msj = f"Yazıya dökülüyor: {etiket} ({whisper_model})"
         durum(msj, int(DOKUM_PAYI * n / len(sesler)))
         seg, _ = ki.dok(ses, whisper_model, None,
-                        lambda o, n=n, msj=msj: durum(msj, int(DOKUM_PAYI * (n + o) / len(sesler))))
+                        lambda o, n=n, msj=msj: durum(f"{msj} – bu kanal %{int(o * 100)}", int(DOKUM_PAYI * (n + o) / len(sesler))))
         kayma = log.get("dosyalar", {}).get("ben" if etiket == "Ben" else "diger", {}).get("baslama_gecikmesi_sn", 0)
         tum += [(a + kayma, etiket, t) for a, _, t in seg]
     if not tum:
@@ -694,7 +719,8 @@ def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
 
 
 def transkript_var(klasor):
-    return any(not os.path.basename(f).startswith("kayit_") for f in glob.glob(os.path.join(klasor, "*.txt")))
+    return any(not os.path.basename(f).startswith("kayit_") and open(f, encoding="utf-8", errors="ignore").read().strip()
+               for f in glob.glob(os.path.join(klasor, "*.txt")))
 
 
 def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None, durum=yazdir,

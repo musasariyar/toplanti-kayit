@@ -150,7 +150,16 @@ def llm(servis=None, url=None):
 
 def not_baslat(a):
     z = (a.get("zip") or "").strip().strip('"')
-    if not os.path.exists(z): return "Bulunamadı: " + z
+    if not os.path.exists(nc.bol(z)[0]): return "Bulunamadı: " + z
+    if z.lower().endswith(".zip") and "::" not in z:  # zip'te birden çok kayıt varsa her biri ayrı not
+        try: alt = nc.kayit_klasorleri(z)
+        except Exception: alt = []
+        if len(alt) > 1:
+            for x in alt:
+                if not glob.glob(os.path.join(nc.not_klasoru(z + "::" + x), "*.md")):
+                    h = not_baslat({**a, "zip": z + "::" + x})
+                    if h: return h
+            return None
     if os.path.isdir(z) and not glob.glob(os.path.join(z, "**", "kayit_log.json"), recursive=True):  # video/zip klasörü
         l = sorted(f for f in glob.glob(os.path.join(z, "*")) if f.lower().endswith(nc.VIDEO + (".zip",)))
         if not l: return "Klasörde video ya da zip yok: " + z
@@ -170,7 +179,7 @@ def not_baslat(a):
         ay.update(llm_model=a["llm_model"], llm_url=a.get("llm_url", ""))
     k.ayar_yaz(ay)
     a["model"] = ay.get("model")
-    kayit = {"ad": os.path.splitext(os.path.basename(z))[0] + " (not)", "durum": "sırada", "mesaj": "", "saat": f"{datetime.datetime.now():%H:%M}"}
+    kayit = {"ad": os.path.basename(nc.not_klasoru(z))[:-4] + " (not)", "durum": "sırada", "mesaj": "", "saat": f"{datetime.datetime.now():%H:%M}"}
     ISLER_LISTE.insert(0, kayit); NOTLAR.put((a, kayit))
     return None
 
@@ -311,10 +320,6 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/seviye": self.yanit(durum().get("seviye", {}))
         elif self.path == "/durum": self.yanit(durum())
         elif self.path == "/isler": self.yanit(ISLER_LISTE[:20])
-        elif self.path == "/video_klasoru":
-            v = (a.get("yol") or "").strip().strip('"')
-            if v and not os.path.isdir(v): return self.yanit({"hata": "Klasör bulunamadı: " + v})
-            k.ayar_yaz({**k.ayar_oku(), "video_klasoru": v}); self.yanit({"hata": None})
         elif self.path == "/llm": self.yanit(llm())
         elif self.path == "/zipler": self.yanit(zipler())
         elif self.path == "/video_klasoru": self.yanit({"yol": k.ayar_oku().get("video_klasoru", "")})
@@ -327,6 +332,10 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/baslat": self.yanit({"hata": baslat(a)})
         elif self.path == "/durdur": self.yanit({"hata": durdur()})
         elif self.path == "/not_cikar": self.yanit({"hata": not_baslat(a)})
+        elif self.path == "/video_klasoru":
+            v = (a.get("yol") or "").strip().strip('"')
+            if v and not os.path.isdir(v): return self.yanit({"hata": "Klasör bulunamadı: " + v})
+            k.ayar_yaz({**k.ayar_oku(), "video_klasoru": v}); self.yanit({"hata": None})
         elif self.path == "/ac":
             y = os.path.realpath(a.get("yol", ""))
             izin = [os.path.realpath(x) for x in (k.ayar_oku().get("cikti") or VARS_CIKTI, k.ayar_oku().get("video_klasoru")) if x]
@@ -347,6 +356,7 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    nc.eski_gecicileri_sil()
     if k.WIN:
         import soundcard  # noqa: ana thread'de yükle
     url = f"http://127.0.0.1:{PORT}/"
