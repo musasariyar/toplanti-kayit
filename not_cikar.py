@@ -355,8 +355,48 @@ def sor_cli(saglayici, model, sistem, metin, resimler):
 
 
 # ---------- girdi ----------
-def ac(yol):
-    """Zip'i geçici klasöre açar; kaydın klasörünü (wav/txt/kareler'in olduğu yer) ve adını döndürür."""
+VIDEO = (".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".wmv")
+NOT_KLASORU = None  # videoların notu nereye yazılsın (kayit_web: zip klasörü, eşitlemeye girsin); None: videonun yanı
+VIDEO_KARE_SN = 10  # videodan kaç saniyede bir kare alınır (benzerleri kare_sec eler)
+
+
+def video_ac(yol, durum=yazdir):
+    """Ekran kaydı videosunu kayıt zip'i düzenine çevirir: <ad>-diger.wav, kareler/SS-DD-ss.jpg, kayit_log.json.
+    Başlangıç saati dosya adından (ör. '2026-12-21 10-02-49.mp4', OBS/Zoom adları), yoksa dosya tarihinden alınır."""
+    ad = os.path.splitext(os.path.basename(yol))[0]
+    kok = tempfile.mkdtemp(prefix="not_"); klasor = os.path.join(kok, ad); os.makedirs(os.path.join(klasor, "kareler"))
+    sn = ki.sure(yol)
+    m = re.search(r"(\d{4})-?(\d\d)-?(\d\d)[ _T-]+(\d\d)[-.:h]?(\d\d)[-.:m]?(\d\d)?", ad)
+    try: bas = datetime.datetime(*[int(x or 0) for x in m.groups()])
+    except Exception: bas = datetime.datetime.fromtimestamp(os.path.getmtime(yol) - sn)
+    durum("Videodan ses çıkarılıyor…", 1)
+    subprocess.run([ki.FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-i", yol, "-vn", "-ac", "1", "-ar", "16000",
+                    os.path.join(klasor, ad + "-diger.wav")], check=True)
+    durum("Videodan ekran kareleri çıkarılıyor…", 3)
+    gec = os.path.join(kok, "_kare"); os.makedirs(gec)
+    subprocess.run([ki.FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-i", yol, "-vf",
+                    f"fps=1/{VIDEO_KARE_SN},scale='min(2400,iw)':-2", "-q:v", "3", os.path.join(gec, "%05d.jpg")], check=False)
+    for f in sorted(glob.glob(os.path.join(gec, "*.jpg"))):
+        t = bas + datetime.timedelta(seconds=(int(os.path.basename(f)[:5]) - 1) * VIDEO_KARE_SN)
+        shutil.move(f, os.path.join(klasor, "kareler", f"{t:%H-%M-%S}.jpg"))
+    shutil.rmtree(gec, ignore_errors=True)
+    with open(os.path.join(klasor, "kayit_log.json"), "w", encoding="utf-8") as f:
+        json.dump({"ad": ad, "baslangic": bas.isoformat(timespec="seconds"),
+                   "bitis": (bas + datetime.timedelta(seconds=sn)).isoformat(timespec="seconds"),
+                   "kayit_sn": round(sn), "konu": None, "kaynak": "video", "dosyalar": {}}, f, ensure_ascii=False)
+    return klasor, ad
+
+
+def not_klasoru(yol):
+    ad = os.path.splitext(os.path.basename(yol.rstrip("/\\")))[0]
+    if NOT_KLASORU and yol.lower().endswith(VIDEO): return os.path.join(NOT_KLASORU, ad + "_not")
+    return os.path.join(os.path.dirname(os.path.abspath(yol.rstrip("/\\"))), ad + "_not")
+
+
+def ac(yol, durum=yazdir):
+    """Zip'i geçici klasöre açar; kaydın klasörünü (wav/txt/kareler'in olduğu yer) ve adını döndürür. Video da olabilir."""
+    if os.path.isfile(yol) and yol.lower().endswith(VIDEO):
+        return video_ac(yol, durum)
     if os.path.isdir(yol):
         kok = yol
     else:
@@ -630,9 +670,9 @@ def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
     if not anahtar and saglayici == "openai":
         raise RuntimeError(f"{bilgi['ad']} için API anahtarı gerekli (arayüzden gir ya da {bilgi['ortam']} ortam değişkeni).")
     durum("Zip açılıyor…", 0)
-    klasor, ad = ac(yol)
+    klasor, ad = ac(yol, durum)
     metin = "\n".join(temizle(transkript(klasor, ad, whisper_model or next(iter(ki.MODELLER)), durum)))
-    hedef = os.path.join(os.path.dirname(os.path.abspath(yol.rstrip("/\\"))), ad + "_not")
+    hedef = not_klasoru(yol)
     os.makedirs(os.path.join(hedef, "kareler"), exist_ok=True)
     kare_satir, resimler = [], []
     # Claude Code / Codex kareleri kendisi okur ve abonelikten düşer: daha çok kare, daha hassas değişim eşiği
@@ -671,7 +711,7 @@ def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None,
         raise RuntimeError(f"Bilinmeyen model: {model}. Seçenekler: {', '.join(LLM_MODELLER)}")
     gorsel = model if kareleri_oku and (url or (LLM_MODELLER[model][3] and MLX)) else None
     durum("Zip açılıyor…", 0)
-    klasor, ad = ac(yol)
+    klasor, ad = ac(yol, durum)
     taban = 0 if transkript_var(klasor) else DOKUM_PAYI
     metin = transkript(klasor, ad, whisper_model or next(iter(ki.MODELLER)), durum)
     satirlar = temizle(metin)
@@ -684,7 +724,7 @@ def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None,
         durum(f"Not çıkarılıyor: bölüm {i}/{len(parcalar)} ({model})", taban + int((85 - taban) * (i - 1) / len(parcalar)))
         notlar.append(f"### Bölüm {i}\n" + sor(url, model, SISTEM, PARCA_ISTEM.format(i=i, n=len(parcalar), terim=terim, metin=p), durum=durum))
 
-    hedef = os.path.join(os.path.dirname(os.path.abspath(yol.rstrip("/\\"))), ad + "_not")
+    hedef = not_klasoru(yol)
     os.makedirs(os.path.join(hedef, "kareler"), exist_ok=True)
     secilen, kare_satir = kare_sec(klasor), []
     for j, kare in enumerate(secilen, 1):

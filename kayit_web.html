@@ -70,7 +70,8 @@
 <label style="display:flex;justify-content:space-between;align-items:end;margin-top:18px">Kayıtlar <span style="font-weight:400;font-size:12px"><a href="#" onclick="zipYukle();return false">yenile</a></span></label>
 <table id="zipler" style="width:100%;font-size:13px;border-collapse:collapse"></table>
 <div class="b"><button id="nbas" style="background:#2a6fdb">Seçilenlerden not çıkar</button></div>
-<label>Ya da başka bir zip</label><input type="text" id="nzip" placeholder="zip dosyasının tam yolu (boş bırakılabilir)">
+<label>Video klasörü (ekran kayıtları; listede görünür)</label><input type="text" id="nvideo" placeholder="ör. T:\\ToplantiKaydi\\videolar (boş bırakılabilir)" onchange="post('/video_klasoru',{yol:this.value}).then(r=>{if(r.hata)alert(r.hata);zipYukle()})">
+<label>Ya da başka bir zip, video ya da klasör</label><input type="text" id="nzip" placeholder="tam yol (klasörse içindeki tüm videolar ve zip'ler sıraya girer)">
 <div style="font-size:12px;opacity:.75">Not, zip'in yanındaki <b>&lt;ad&gt;_not</b> klasörüne yazılır (.md, .docx, kareler). Yerleşik model ilk kullanımda bir kez iner.</div>
 </div>
 <div id="islerKutu" style="display:none;margin-top:12px"><label>İşler</label>
@@ -132,10 +133,11 @@ function ac(y){post("/ac",{yol:y}).then(r=>{if(r.hata)alert(r.hata)})}
 const esc=x=>String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 const ZY=y=>JSON.stringify(y).replace(/"/g,"&quot;");
 async function zipYukle(){const l=await (await fetch("/zipler")).json();
+ if(!$("nvideo").value)fetch("/video_klasoru").then(r=>r.json()).then(r=>{if(r.yol&&!$("nvideo").value)$("nvideo").value=r.yol});
  $("zipler").innerHTML=l.length?l.map(z=>`<tr><td style="width:20px"><input type="checkbox" class="zsec" value="${esc(z.yol)}"></td>
- <td><b>${esc(z.ad)}</b><br><span style="font-size:11px;opacity:.75">${z.sure_dk!=null?z.sure_dk+" dk · ":""}${z.mb} MB · ${z.kare} kare</span></td>
- <td><span class="rozet ${z.transkript?"v":""}">${z.transkript?"transkript var":"transkript yok"}</span><span class="rozet ${z.not?"v":""}">${z.not?"not var":"not yok"}</span></td>
- <td style="white-space:nowrap;text-align:right">${z.not?`<button class="k" style="background:#1a8a3a" onclick='ac(${ZY(z.yol.replace(/\.zip$/i,"_not"))})'>Notu aç</button> `:""}<button class="k" style="background:#2a6fdb" onclick='notBaslat([${ZY(z.yol)}])'>${z.not?"Yeniden":"Not çıkar"}</button></td></tr>`).join("")
+ <td><b>${esc(z.ad)}</b><br><span style="font-size:11px;opacity:.75">${z.video?"🎬 video · ":""}${z.sure_dk!=null?z.sure_dk+" dk · ":""}${z.mb} MB${z.video?"":" · "+z.kare+" kare"}</span></td>
+ <td>${z.video?"":`<span class="rozet ${z.transkript?"v":""}">${z.transkript?"transkript var":"transkript yok"}</span>`}<span class="rozet ${z.not?"v":""}">${z.not?"not var":"not yok"}</span></td>
+ <td style="white-space:nowrap;text-align:right">${z.not?`<button class="k" style="background:#1a8a3a" onclick='ac(${ZY(z.notyol)})'>Notu aç</button> `:""}<button class="k" style="background:#2a6fdb" onclick='notBaslat([${ZY(z.yol)}])'>${z.not?"Yeniden":"Not çıkar"}</button></td></tr>`).join("")
  :`<tr><td style="opacity:.7">Zip klasöründe kayıt yok.</td></tr>`}
 function sekme(t){for(const x of ["kayit","not"]){$("tab_"+x).style.display=x==t?"":"none";$("sk_"+x).classList.toggle("ac",x==t)}
  if(t=="not"){llmYukle();zipYukle()}location.hash=t}

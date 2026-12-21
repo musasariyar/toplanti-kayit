@@ -73,9 +73,10 @@ def _not_isci():
             kayit["mesaj"] = m
             if yuzde is not None: kayit["yuzde"] = yuzde
         try:
+            nc.NOT_KLASORU = k.ayar_oku().get("cikti") or VARS_CIKTI
             _, m = nc.cikar(a["zip"], a["llm_model"], a.get("llm_url", ""), bool(a.get("kareleri_oku")), a.get("model"), durum_,
                             saglayici=a["servis"], anahtar=a.get("anahtar"))
-            hedef = os.path.join(os.path.dirname(a["zip"]), os.path.basename(a["zip"])[:-4] + "_not")
+            hedef = nc.not_klasoru(a["zip"])
             kayit.update(durum="bitti", mesaj=m, yuzde=None, klasor=hedef)
             komut = k.ayar_oku().get("not_sonra_komut")  # isteğe bağlı: not klasörünü arşive yerleştiren betik
             if komut:
@@ -110,7 +111,14 @@ def zipler():
                     j = json.loads(f.read(lg)); b["sure_dk"] = round((j.get("kayit_sn") or 0) / 60)
         except Exception:
             pass
+        b["notyol"] = os.path.join(kl, ad + "_not")
         out.append(b)
+    vk = k.ayar_oku().get("video_klasoru"); nc.NOT_KLASORU = kl
+    for v in sorted({f for d in {kl, vk} if d and os.path.isdir(d) for f in glob.glob(os.path.join(d, "*"))
+                     if f.lower().endswith(nc.VIDEO)}, key=os.path.getmtime, reverse=True)[:60]:
+        ad, ny = os.path.splitext(os.path.basename(v))[0], nc.not_klasoru(v)
+        out.append({"yol": v, "ad": ad, "mb": round(os.path.getsize(v) / 2**20, 1), "transkript": False, "kare": 0,
+                    "sure_dk": None, "video": True, "notyol": ny, "not": os.path.isdir(ny) and any(glob.glob(os.path.join(ny, "*.md")))})
     return out
 
 
@@ -142,7 +150,14 @@ def llm(servis=None, url=None):
 
 def not_baslat(a):
     z = (a.get("zip") or "").strip().strip('"')
-    if not os.path.exists(z): return "Zip bulunamadı: " + z
+    if not os.path.exists(z): return "Bulunamadı: " + z
+    if os.path.isdir(z) and not glob.glob(os.path.join(z, "**", "kayit_log.json"), recursive=True):  # video/zip klasörü
+        l = sorted(f for f in glob.glob(os.path.join(z, "*")) if f.lower().endswith(nc.VIDEO + (".zip",)))
+        if not l: return "Klasörde video ya da zip yok: " + z
+        for f in l:
+            h = not_baslat({**a, "zip": f})
+            if h: return h
+        return None
     if not a.get("llm_model"): return "Model seç."
     a["zip"], servis = z, a.get("servis", "yerel")
     ay = k.ayar_oku()
@@ -155,7 +170,7 @@ def not_baslat(a):
         ay.update(llm_model=a["llm_model"], llm_url=a.get("llm_url", ""))
     k.ayar_yaz(ay)
     a["model"] = ay.get("model")
-    kayit = {"ad": os.path.basename(z)[:-4] + " (not)", "durum": "sırada", "mesaj": "", "saat": f"{datetime.datetime.now():%H:%M}"}
+    kayit = {"ad": os.path.splitext(os.path.basename(z))[0] + " (not)", "durum": "sırada", "mesaj": "", "saat": f"{datetime.datetime.now():%H:%M}"}
     ISLER_LISTE.insert(0, kayit); NOTLAR.put((a, kayit))
     return None
 
@@ -296,8 +311,13 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/seviye": self.yanit(durum().get("seviye", {}))
         elif self.path == "/durum": self.yanit(durum())
         elif self.path == "/isler": self.yanit(ISLER_LISTE[:20])
+        elif self.path == "/video_klasoru":
+            v = (a.get("yol") or "").strip().strip('"')
+            if v and not os.path.isdir(v): return self.yanit({"hata": "Klasör bulunamadı: " + v})
+            k.ayar_yaz({**k.ayar_oku(), "video_klasoru": v}); self.yanit({"hata": None})
         elif self.path == "/llm": self.yanit(llm())
         elif self.path == "/zipler": self.yanit(zipler())
+        elif self.path == "/video_klasoru": self.yanit({"yol": k.ayar_oku().get("video_klasoru", "")})
         else: self.send_error(404)
 
     def do_POST(self):
@@ -309,8 +329,8 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/not_cikar": self.yanit({"hata": not_baslat(a)})
         elif self.path == "/ac":
             y = os.path.realpath(a.get("yol", ""))
-            kl = os.path.realpath(k.ayar_oku().get("cikti") or VARS_CIKTI)
-            if not y.startswith(kl + os.sep): return self.yanit({"hata": "yalnızca zip klasöründekiler açılabilir"})
+            izin = [os.path.realpath(x) for x in (k.ayar_oku().get("cikti") or VARS_CIKTI, k.ayar_oku().get("video_klasoru")) if x]
+            if not any(y.startswith(x + os.sep) for x in izin): return self.yanit({"hata": "yalnızca zip ve video klasöründekiler açılabilir"})
             if os.path.exists(y):
                 import subprocess
                 if k.WIN: os.startfile(y)

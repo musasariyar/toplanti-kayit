@@ -113,11 +113,15 @@ def wav_16k(yol):
     return x.astype(np.float32)
 
 
-def terimler():
-    """terimler.txt (uygulamanın yanında ya da araclar/ altında) -> Whisper initial_prompt."""
+def terimler(kisa=False):
+    """terimler.txt (uygulamanın yanında ya da araclar/ altında). kisa=True: Whisper ön metni için kısaltılmış hâli
+    (Whisper ön metne en fazla ~220 token ayırır; aşınca 'positions >= 448' hatası verir)."""
     for y in (os.path.join(BURASI, "terimler.txt"), os.path.join(BURASI, "..", "terimler.txt")):
         if os.path.isfile(y):
-            return " ".join(l.strip() for l in open(y, encoding="utf-8") if l.strip() and not l.startswith("#")) or None
+            t = " ".join(l.strip() for l in open(y, encoding="utf-8") if l.strip() and not l.startswith("#")) or None
+            if t and kisa and len(t) > 400:
+                t = t[:400].rsplit(" ", 1)[0]
+            return t
     return None
 
 
@@ -165,12 +169,11 @@ def dok(ses, model, iptal=None, ilerleme=None):
         os.environ["HF_HUB_OFFLINE"] = "1"  # yerel klasörden yüklenir; internete çıkmaz
         from faster_whisper import WhisperModel
         wav = wav_16k(ses)
-        ek = {"hotwords": terimler()} if "hotwords" in WhisperModel.transcribe.__code__.co_varnames else {}
 
         def calistir(cihaz, tur):
             m = WhisperModel(yol, device=cihaz, compute_type=tur, **({"cpu_threads": max(2, (os.cpu_count() or 4) - 2)} if cihaz == "cpu" else {}))  # kayıt için çekirdek bırak
             it, _ = m.transcribe(wav, language="tr", condition_on_previous_text=False, vad_filter=True,
-                                 beam_size=5, word_timestamps=True, initial_prompt=terimler(), **ek)
+                                 beam_size=5, word_timestamps=True, initial_prompt=terimler(kisa=True))
             out, toplam = [], max(1.0, len(wav) / 16000)
             for s in it:
                 if iptal is not None and iptal.is_set(): raise Iptal()
@@ -217,7 +220,7 @@ def dok(ses, model, iptal=None, ilerleme=None):
           r = mlx_whisper.transcribe(ses, path_or_hf_repo=MODELLER[model][0], language="tr",
                                    condition_on_previous_text=False, word_timestamps=True,
                                    hallucination_silence_threshold=2, verbose=None,
-                                   initial_prompt=terimler())
+                                   initial_prompt=terimler(kisa=True))
         finally:
             mt.tqdm = eski_tqdm
         seg = [(s["start"], s["end"], s["text"].strip()) for s in r["segments"]]
