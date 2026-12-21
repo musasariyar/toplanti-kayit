@@ -590,13 +590,37 @@ def _yaz(yol, klasor, ad, icerik, ara, kare_satir, kaynak_adi, hedef):
     return md, word
 
 
+def kareleri_dagit(md):
+    """Sondaki '## Ekran kareleri' bölümündeki kareleri, saati en yakın (öncesindeki) konu başlığının altına taşır.
+    Başlıklarda [SS:DD] zaman damgası yoksa not olduğu gibi kalır."""
+    m = re.search(r"\n## Ekran kareleri\n(.*?)(?=\n---\n|\n## |\Z)", md, re.S)
+    if not m: return md
+    bloklar = re.findall(r"\*\*\[(\d\d:\d\d(?::\d\d)?)\]\*\*([^\n]*)\n+(!\[[^\]]*\]\([^)]+\))", m.group(1))
+    satirlar = md[:m.start()].split("\n")
+    basliklar = [(i, re.search(r"\[(\d\d):(\d\d)(?::\d\d)?\]", x)) for i, x in enumerate(satirlar) if x.startswith("### ")]
+    basliklar = [(i, int(z.group(1)) * 60 + int(z.group(2))) for i, z in basliklar if z]
+    if not bloklar or not basliklar: return md
+    ekle = {}
+    for saat, aciklama, resim in bloklar:
+        dk = int(saat[:2]) * 60 + int(saat[3:5])
+        onceki = [b for b in basliklar if b[1] <= dk]
+        i = max(onceki, key=lambda b: (b[1], b[0]))[0] if onceki else min(basliklar, key=lambda b: b[1])[0]
+        ekle.setdefault(i, []).append(f"\n*Ekran [{saat}]*{aciklama}\n\n{resim}")
+    # her başlığın bölümü bir sonraki başlıkta (### ya da ##) biter; kareleri bölüm sonuna koy
+    for i in sorted(ekle, reverse=True):
+        j = next((k for k in range(i + 1, len(satirlar)) if satirlar[k].startswith(("## ", "### "))), len(satirlar))
+        while j > i + 1 and not satirlar[j - 1].strip(): j -= 1
+        satirlar[j:j] = "\n".join(ekle[i]).split("\n")
+    return "\n".join(satirlar) + md[m.end():]
+
+
 def _son_ek(icerik, kare_satir, model, yer, yol):
     ek = [f"\n\n---\n*Bu not {datetime.datetime.now():%d.%m.%Y %H:%M} tarihinde {yer} `{model}` modeliyle "
           f"otomatik çıkarıldı; transkriptteki hatalar nota geçmiş olabilir. Kaynak: `{os.path.basename(yol)}`.*"]
     if kare_satir:
         ek.insert(0, "\n\n## Ekran kareleri\n" + "\n".join(
             f"\n**[{s}]** {a}\n\n![{s}](kareler/{f})" if a else f"\n**[{s}]**\n\n![{s}](kareler/{f})" for s, f, a in kare_satir))
-    return icerik + "".join(ek)
+    return kareleri_dagit(icerik + "".join(ek))
 
 
 def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
