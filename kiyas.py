@@ -24,7 +24,8 @@ def tek(zip_yol, hedef, cikti_kl):
         klasor, _ = nc.cikar(zip_yol, model, kareleri_oku=True, durum=durum, saglayici=servis,
                              anahtar=a.get(f"anahtar_{servis}"))
     except Exception as e:
-        hata, klasor = repr(e), None
+        import traceback
+        hata, klasor = repr(e) + " || " + traceback.format_exc().strip().replace("\n", " | ")[-500:], None
     sure = time.time() - t0
     try:
         import resource  # Windows'ta yok
