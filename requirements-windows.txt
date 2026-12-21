@@ -2,3 +2,4 @@
 soundcard
 numpy
 faster-whisper
+python-docx  # not çıkarma: Word çıktısı

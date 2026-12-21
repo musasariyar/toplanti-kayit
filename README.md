@@ -93,9 +93,41 @@ Paketin içindeki `uygulama\` klasörü bu repodur. Paket büyük olduğu için 
 - **Terim listesi (isteğe bağlı):** Uygulamanın yanına ya da bir üst klasöre konan `terimler.txt`, Whisper'a ipucu olarak verilir. Ürün ve kişi adları gibi yanlış duyulan terimler için kullanılır. Kişiye özel olduğu için repoya girmez.
 
 ## Kayıttan toplantı notuna
-Zip, toplantı notu çıkarmak için gereken her şeyi içerir: zaman damgalı transkript (`.txt`, `.srt`), konuşulanların hangi kanaldan geldiği (Ben/Diğerleri) ve o anda ekranda ne paylaşıldığını gösteren kareler. Transkripti ve seçtiğin kareleri bir yapay zeka asistanına ya da kullandığın not aracına verip özet, kararlar ve aksiyon listesi çıkarabilirsin. Kareler, sunumdaki isim ve terimlerle transkriptteki yanlış duyulmuş kelimeleri düzeltmeye de yarar.
+Arayüzün altındaki **Kayıttan not çıkar** bölümünde bir zip seçilir ve notu kimin çıkaracağı belirlenir. Not, zip'in yanındaki `<ad>_not/` klasörüne yazılır:
+- `<ad>.md` ve `<ad>.docx`: özet, konuşulan konular (saatli), kararlar, aksiyon tablosu, açık sorular, ekran kareleri
+- `<ad>-transkript.txt`, `kareler/` (ekranın belirgin değiştiği en fazla 8 kare)
 
-Gizli bilgi içeren toplantıları dışarıdaki bir servise vermeden önce kurumunun kurallarını kontrol et.
+Zip'te transkript yoksa sesler önce Whisper ile yazıya dökülür. Komut satırından da çalışır:
+```bash
+python not_cikar.py "<kayıt>.zip" --model gemma3-4b --kareleri-oku
+python not_cikar.py "<kayıt>.zip" --servis claude
+python not_cikar.py --liste
+```
+
+| Seçenek | Ne olur | İnternet |
+|---|---|---|
+| **Bu bilgisayar** (varsayılan) | Yerleşik dil modeli. Mac'te mlx-lm (Apple GPU), Windows ve Linux'ta llama.cpp (NVIDIA kart varsa GPU, yoksa CPU). Transkript parçalara bölünür, her parçanın notu alınıp birleştirilir. | Yalnızca ilk kullanımda model ve paket inerken |
+| **Yerel sunucu** | Ollama, LM Studio ya da OpenAI uyumlu başka bir sunucu; adresi ve modeli sen verirsin. | Hayır |
+| **Claude** / **ChatGPT** | Transkriptin tamamı ve seçilen ekran kareleri tek istekte servise gönderilir. Sonuç en iyisidir ama veri bilgisayardan çıkar. | Evet, API anahtarı gerekir |
+
+### Yerleşik modeller
+| Model | Boyut | Not |
+|---|---|---|
+| `gemma3-4b` | ~3,3 GB | 8 GB RAM'e uygun; Mac'te ekran karelerini de okur (12 GB altı bellekte varsayılan) |
+| `qwen2.5-3b` | ~2,0 GB | en hızlı, en zayıf |
+| `qwen2.5-7b` | ~4,7 GB | dengeli; 16 GB RAM önerilir (12 GB ve üstünde varsayılan) |
+| `gemma3-12b` | ~8,1 GB | daha iyi Türkçe; 16 GB+ RAM |
+| `qwen2.5-14b` | ~9,0 GB | en iyi yerel sonuç; 24 GB+ RAM ya da NVIDIA kart |
+
+- Seçilen model yoksa **ilk kullanımda bir kez** Hugging Face'ten iner; gerekli paket (`mlx-lm`, `mlx-vlm` ya da `llama-cpp-python`) de o an pip ile kurulur. Sonraki kullanımlar çevrimdışıdır.
+- Windows ve Linux'ta GGUF dosyaları `modeller/llm/` klasörüne iner (taşınabilir pakette `ToplantiKaydi\modeller\llm`). İnternetsiz bilgisayara bu klasör kopyalanabilir. Mac'te modeller `~/.cache/huggingface` altındadır.
+- Yerel modeller özet çıkarmada idare eder ama isim ve terim düzeltmede, kimin ne dediğini anlamada büyük çevrimiçi modellerin gerisinde kalır. `terimler.txt` burada da ipucu olarak kullanılır.
+
+### Çevrimiçi servisler
+- **Claude:** `ANTHROPIC_API_KEY` ortam değişkeni, `ant auth login` ile açılmış oturum ya da arayüze girilen anahtar. Varsayılan model `claude-opus-5-5`.
+- **ChatGPT:** `OPENAI_API_KEY` ya da arayüze girilen anahtar. Model adı arayüzden değiştirilebilir.
+- Arayüze girilen anahtar yalnızca bu bilgisayardaki `ayarlar.json` dosyasına yazılır (repoya girmez).
+- Gizli bilgi içeren toplantıları dışarıdaki bir servise göndermeden önce kurumunun kurallarını kontrol et; emin değilsen **Bu bilgisayar** seçeneğini kullan.
 
 ## Günlük (karşılaştırma için)
 Her kaydın bilgileri zip içindeki `kayit_log.json` dosyasına ve `kayit_gunlugu.jsonl` dosyasına yazılır:
@@ -113,6 +145,7 @@ Her kaydın bilgileri zip içindeki `kayit_log.json` dosyasına ve `kayit_gunlug
 | `baslat_windows.bat`, `baslat_mac.command`, `baslat_linux.sh` | Başlatıcılar (ilk seferde ortamı kurar) |
 | `kayit_web.py` + `kayit_web.html` | Tarayıcı arayüzü ve sunucu |
 | `kayit_islem.py` | Ekran kareleri, yazıya döküm, model indirme, zip ve günlük |
+| `not_cikar.py` | Zip'ten toplantı notu: yerleşik model, yerel sunucu ya da Claude / ChatGPT |
 | `kayit_arayuz.py` | Ses kaydedicileri (ortak kod) ve eski Tk penceresi (kullanma) |
 | `kayit_windows.py` | Windows'ta komut satırından kayıt: `python kayit_windows.py --liste` |
 | `requirements-*.txt` | Sisteme göre Python paketleri; `requirements-gpu.txt` NVIDIA içindir |

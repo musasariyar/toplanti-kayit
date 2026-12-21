@@ -2,3 +2,4 @@
 numpy
 mlx-whisper; platform_machine == "arm64"
 faster-whisper; platform_machine != "arm64"
+python-docx  # not çıkarma: Word çıktısı

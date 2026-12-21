@@ -1,12 +1,13 @@
 """Toplantı kaydı - tarayıcı arayüzü (Mac + Windows). Çalıştırınca http://127.0.0.1:8765 açılır.
 Kayıt mantığı kayit_arayuz.py ile ortaktır (Tk penceresi yeni macOS'ta tıklama kaçırdığı için bu tercih edilir).
 """
-import datetime, json, os, sys, tempfile, threading, webbrowser
+import datetime, glob, json, os, sys, tempfile, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 BURASI_ = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BURASI_)
 import kayit_arayuz as k
 import kayit_islem as ki
+import not_cikar as nc
 
 PORT = 8765
 VARS_CIKTI = os.path.expanduser("~/Movies/toplanti_zip" if k.MAC else "~/Videos/ToplantiKayitlari")
@@ -56,6 +57,70 @@ def _isci():
 
 threading.Thread(target=_isci, daemon=True).start()
 
+NOTLAR = queue.Queue()  # "Not çıkar" işleri; kayıtla aynı anda çalışabilir
+
+
+def _not_isci():
+    while True:
+        a, kayit = NOTLAR.get()
+        kayit["durum"] = "not çıkarılıyor"; gunluk(f"[{kayit['ad']}] not çıkarma başladı ({a['servis']}, {a['llm_model']})")
+        def durum_(m): kayit["mesaj"] = m
+        try:
+            _, m = nc.cikar(a["zip"], a["llm_model"], a.get("llm_url", ""), bool(a.get("kareleri_oku")), a.get("model"), durum_,
+                            saglayici=a["servis"], anahtar=a.get("anahtar"))
+            kayit.update(durum="bitti", mesaj=m)
+        except Exception as e:
+            import traceback
+            m = f"Hata: {e}"; kayit.update(durum="hata", mesaj=m); gunluk(traceback.format_exc())
+        kayit["saat"] = f"{datetime.datetime.now():%H:%M}"
+        gunluk(f"[{kayit['ad']}] NOT {kayit['durum'].upper()}: {m}")
+
+
+threading.Thread(target=_not_isci, daemon=True).start()
+
+
+def zipler():
+    """Zip klasöründeki son kayıtlar (yeniden eskiye)."""
+    kl = k.ayar_oku().get("cikti") or VARS_CIKTI
+    l = sorted(glob.glob(os.path.join(kl, "*.zip")), key=os.path.getmtime, reverse=True)[:30]
+    return [os.path.join(kl, os.path.basename(z)) for z in l]
+
+
+def llm(servis=None, url=None):
+    """Arayüzdeki 'Kayıttan not çıkar' bölümünün seçenekleri."""
+    a = k.ayar_oku()
+    servis = servis or a.get("llm_servis", "yerel")
+    url = a.get("llm_url", "") if url is None else url
+    if servis in nc.CEVRIMICI:
+        b = nc.CEVRIMICI[servis]
+        liste = [{"ad": b["model"], "aciklama": "önerilen", "hazir": True, "gorsel": True}]
+        secili = a.get(f"llm_model_{servis}", b["model"])
+        anahtar_var = bool(a.get(f"anahtar_{servis}") or os.environ.get(b["ortam"]))
+    else:
+        liste, secili, anahtar_var = nc.modeller(url), a.get("llm_model", nc.VARS_MODEL), False
+    return {"servis": servis, "url": url, "model": secili, "modeller": liste, "anahtar_var": anahtar_var,
+            "kareleri_oku": a.get("llm_kareleri_oku", True), "zipler": zipler(), "mac": k.MAC}
+
+
+def not_baslat(a):
+    z = (a.get("zip") or "").strip().strip('"')
+    if not os.path.exists(z): return "Zip bulunamadı: " + z
+    if not a.get("llm_model"): return "Model seç."
+    a["zip"], servis = z, a.get("servis", "yerel")
+    ay = k.ayar_oku()
+    ay.update(llm_servis=servis, llm_kareleri_oku=bool(a.get("kareleri_oku")))
+    if servis in nc.CEVRIMICI:
+        ay[f"llm_model_{servis}"] = a["llm_model"]
+        if a.get("anahtar"): ay[f"anahtar_{servis}"] = a["anahtar"].strip()
+        a["anahtar"] = ay.get(f"anahtar_{servis}")
+    else:
+        ay.update(llm_model=a["llm_model"], llm_url=a.get("llm_url", ""))
+    k.ayar_yaz(ay)
+    a["model"] = ay.get("model")
+    kayit = {"ad": os.path.basename(z)[:-4] + " (not)", "durum": "sırada", "mesaj": "", "saat": f"{datetime.datetime.now():%H:%M}"}
+    ISLER_LISTE.insert(0, kayit); NOTLAR.put((a, kayit))
+    return None
+
 
 class Deger:
     def __init__(self, v): self.v = v
@@ -101,7 +166,7 @@ def baslat(a):
     if D["kayitlar"] or D["mesgul"] or D["durduruluyor"]: return "Zaten çalışıyor."
     if a["mik"] == k.YOK and a["hop"] == k.YOK: return "En az bir ses kaynağı seç."
     a["aralik"] = max(2, int(a.get("aralik") or 10))
-    k.ayar_yaz({x: a[x] for x in ("mik", "hop", "ekr", "kuyruk", "sonra", "dokum", "model", "aralik", "cikti")})
+    k.ayar_yaz({**k.ayar_oku(), **{x: a[x] for x in ("mik", "hop", "ekr", "kuyruk", "sonra", "dokum", "model", "aralik", "cikti")}})
     D["gecici"], D["bas"], D["ayar"] = tempfile.mkdtemp(prefix="toplanti_"), datetime.datetime.now(), a
     # Mac: BlackHole'a ses gitsin diye çıkışı Multi-Output'a al, bitince geri dön
     D["eski_cikis"] = None
@@ -192,6 +257,7 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/seviye": self.yanit(durum().get("seviye", {}))
         elif self.path == "/durum": self.yanit(durum())
         elif self.path == "/isler": self.yanit(ISLER_LISTE[:20])
+        elif self.path == "/llm": self.yanit(llm())
         else: self.send_error(404)
 
     def do_POST(self):
@@ -200,6 +266,8 @@ class H(BaseHTTPRequestHandler):
         a = json.loads(self.rfile.read(n) or b"{}")
         if self.path == "/baslat": self.yanit({"hata": baslat(a)})
         elif self.path == "/durdur": self.yanit({"hata": durdur()})
+        elif self.path == "/not_cikar": self.yanit({"hata": not_baslat(a)})
+        elif self.path == "/llm": self.yanit(llm(a.get("servis"), a.get("url")))
         elif self.path == "/dokum_iptal":
             e = IPTALLER.get(a.get("ad"))
             if e: e.set(); gunluk(f"[{a.get('ad')}] yazıya döküm durduruldu, Mac'te dökülecek")
