@@ -8,6 +8,7 @@ sys.path.insert(0, BURASI_)
 import kayit_arayuz as k
 import kayit_islem as ki
 import not_cikar as nc
+VARS_SERVIS = "claude_cli" if shutil.which("claude") else "yerel"  # varsayılan not servisi: Claude Code (kuruluysa)
 
 PORT = 8765
 VARS_CIKTI = os.path.expanduser("~/Movies/toplanti_zip" if k.MAC else "~/Videos/ToplantiKayitlari")
@@ -110,7 +111,7 @@ def zipler():
 
 def not_ayari():
     """Kayıtlı not çıkarma seçimleri (otomatik not için)."""
-    a = k.ayar_oku(); servis = a.get("llm_servis", "yerel")
+    a = k.ayar_oku(); servis = a.get("llm_servis", VARS_SERVIS)
     return {"servis": servis, "llm_url": a.get("llm_url", "") if servis == "yerel" else "",
             "llm_model": a.get(f"llm_model_{servis}", nc.CEVRIMICI[servis]["model"]) if servis in nc.CEVRIMICI else a.get("llm_model", nc.VARS_MODEL),
             "kareleri_oku": a.get("llm_kareleri_oku", True)}
@@ -119,7 +120,7 @@ def not_ayari():
 def llm(servis=None, url=None):
     """Arayüzdeki 'Kayıttan not çıkar' bölümünün seçenekleri."""
     a = k.ayar_oku()
-    servis = servis or a.get("llm_servis", "yerel")
+    servis = servis or a.get("llm_servis", VARS_SERVIS)
     url = a.get("llm_url", "") if url is None else url
     if servis in nc.CEVRIMICI:
         b = nc.CEVRIMICI[servis]
@@ -188,7 +189,7 @@ def cihazlar():
     return {"mik": [k.YOK] + mik, "hop": [k.YOK] + hop, "ekr": [k.YOK] + ekr,
             "sec": {"mik": a.get("mik") if a.get("mik") in mik else vm, "hop": a.get("hop") if a.get("hop") in hop else vh,
                     "ekr": a.get("ekr", k.YOK), "kuyruk": a.get("kuyruk", k.VARS_KUYRUK), "sonra": a.get("sonra", "zip"),
-                    "dokum": a.get("dokum", "mac"), "model": a.get("model", next(iter(ki.MODELLER))),
+                    "dokum": a.get("dokum", "burada"), "model": a.get("model", next(iter(ki.MODELLER))),
                     "aralik": a.get("aralik", 10), "cikti": a.get("cikti", VARS_CIKTI), "otomatik_not": a.get("otomatik_not", False)},
             "modeller": list(ki.MODELLER),
             "win": not k.MAC}  # Mac'e özel seçenekler (kuyruk, komut) yalnızca Mac'te

@@ -97,7 +97,7 @@ Arayüzün **Notlar** sekmesinde zip klasöründeki kayıtlar listelenir; bir ya
 - `<ad>.md` ve `<ad>.docx`: özet, konuşulan konular (saatli), kararlar, aksiyon tablosu, açık sorular, ekran kareleri
 - `<ad>-transkript.txt`, `kareler/` (ekranın belirgin değiştiği en fazla 8 kare)
 
-Zip'te transkript yoksa sesler önce Whisper ile yazıya dökülür. Komut satırından da çalışır:
+Varsayılan akış: sesler bu bilgisayarda Whisper `large-v3` ile yazıya dökülür, not Claude Code ile çıkarılır (`claude` kurulu değilse yerleşik modele düşer). Seçimler arayüzde değiştirilebilir ve `ayarlar.json`'da saklanır. Zip'te transkript yoksa sesler önce Whisper ile yazıya dökülür. Komut satırından da çalışır:
 ```bash
 python not_cikar.py "<kayıt>.zip" --model gemma3-4b --kareleri-oku
 python not_cikar.py "<kayıt>.zip" --servis claude
@@ -106,10 +106,10 @@ python not_cikar.py --liste
 
 | Seçenek | Ne olur | İnternet |
 |---|---|---|
-| **Bu bilgisayar** (varsayılan) | Yerleşik dil modeli. Mac'te mlx-lm (Apple GPU), Windows ve Linux'ta llama.cpp (NVIDIA kart varsa GPU, yoksa CPU). Transkript parçalara bölünür, her parçanın notu alınıp birleştirilir. | Yalnızca ilk kullanımda model ve paket inerken |
+| **Bu bilgisayar** | Yerleşik dil modeli. Mac'te mlx-lm (Apple GPU), Windows ve Linux'ta llama.cpp (NVIDIA kart varsa GPU, yoksa CPU). Transkript parçalara bölünür, her parçanın notu alınıp birleştirilir. | Yalnızca ilk kullanımda model ve paket inerken |
 | **Yerel sunucu** | Ollama, LM Studio ya da OpenAI uyumlu başka bir sunucu; adresi ve modeli sen verirsin. | Hayır |
 | **Claude** / **ChatGPT** (API) | Transkriptin tamamı ve seçilen ekran kareleri tek istekte servise gönderilir. Veri bilgisayardan çıkar. | Evet, API anahtarı gerekir (kullanım başına ücret) |
-| **Claude Code** / **Codex** (abonelik) | Bilgisayarda kurulu ve giriş yapılmış `claude` ya da `codex` komutu çalıştırılır; transkript ve kareler ona verilir. API anahtarı gerekmez, abonelik kotasından düşer. | Evet |
+| **Claude Code** (varsayılan, kuruluysa) / **Codex** (abonelik) | Bilgisayarda kurulu ve giriş yapılmış `claude` ya da `codex` komutu çalıştırılır; transkript ve kareler ona verilir. API anahtarı gerekmez, abonelik kotasından düşer. | Evet |
 
 ### Yerleşik modeller
 | Model | Boyut | Not |

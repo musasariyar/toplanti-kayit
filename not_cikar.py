@@ -682,7 +682,7 @@ if __name__ == "__main__":
     a.add_argument("--url", default=VARS_URL, help="OpenAI uyumlu sunucu (ör. Ollama http://127.0.0.1:11434); boş = yerleşik model")
     a.add_argument("--whisper", default=None, help="transkript yoksa kullanılacak Whisper modeli")
     a.add_argument("--liste", action="store_true", help="modelleri listele")
-    a.add_argument("--servis", choices=["yerel", *CEVRIMICI], default="yerel", help="yerel (varsayılan); claude, openai (API); claude_cli, codex_cli (terminal aracı, abonelik)")
+    a.add_argument("--servis", choices=["yerel", *CEVRIMICI], default="claude_cli" if shutil.which("claude") else "yerel", help="claude_cli (varsayılan, kuruluysa), codex_cli (terminal aracı, abonelik); claude, openai (API); yerel")
     g = a.parse_args()
     if g.liste or not g.zip:
         for m in modeller(g.url): print(f"{m['ad']:14} {'indirildi' if m['hazir'] else '         '}  {m['aciklama']}")
