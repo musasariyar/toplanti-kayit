@@ -356,7 +356,7 @@ def sor_cli(saglayici, model, sistem, metin, resimler):
 
 # ---------- girdi ----------
 VIDEO = (".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".wmv")
-NOT_KLASORU = None  # videoların notu nereye yazılsın (kayit_web: zip klasörü, eşitlemeye girsin); None: videonun yanı
+NOT_KLASORU = os.environ.get("NOT_KLASORU") or None  # videoların notu nereye yazılsın (kayit_web: zip klasörü, eşitlemeye girsin); None: videonun yanı
 VIDEO_KARE_SN = 10  # videodan kaç saniyede bir kare alınır (benzerleri kare_sec eler)
 
 
