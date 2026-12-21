@@ -1,7 +1,7 @@
 """Toplantı kaydı - tarayıcı arayüzü (Mac + Windows). Çalıştırınca http://127.0.0.1:8765 açılır.
 Kayıt mantığı kayit_arayuz.py ile ortaktır (Tk penceresi yeni macOS'ta tıklama kaçırdığı için bu tercih edilir).
 """
-import datetime, glob, json, os, sys, tempfile, threading, webbrowser
+import shutil, datetime, glob, json, os, sys, tempfile, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 BURASI_ = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BURASI_)
@@ -125,7 +125,9 @@ def llm(servis=None, url=None):
         b = nc.CEVRIMICI[servis]
         liste = [{"ad": m, "aciklama": d, "hazir": True, "gorsel": True} for m, d in b["modeller"]]
         secili = a.get(f"llm_model_{servis}", b["model"])
-        anahtar_var = bool(a.get(f"anahtar_{servis}") or os.environ.get(b["ortam"]))
+        anahtar_var = bool(a.get(f"anahtar_{servis}") or (b["ortam"] and os.environ.get(b["ortam"])))
+        if "komut" in b and not shutil.which(b["komut"]):
+            liste = [dict(x, aciklama=x["aciklama"] + f" · ⚠ '{b['komut']}' bulunamadı") for x in liste]
     else:
         liste, secili, anahtar_var = nc.modeller(url), a.get("llm_model", nc.VARS_MODEL), False
     return {"servis": servis, "url": url, "model": secili, "modeller": liste, "anahtar_var": anahtar_var,

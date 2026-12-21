@@ -93,7 +93,7 @@ Paketin içindeki `uygulama\` klasörü bu repodur. Paket büyük olduğu için 
 - **Terim listesi (isteğe bağlı):** Uygulamanın yanına ya da bir üst klasöre konan `terimler.txt`, Whisper'a ipucu olarak verilir. Ürün ve kişi adları gibi yanlış duyulan terimler için kullanılır. Kişiye özel olduğu için repoya girmez.
 
 ## Kayıttan toplantı notuna
-Arayüzün altındaki **Kayıttan not çıkar** bölümünde bir zip seçilir ve notu kimin çıkaracağı belirlenir. Not, zip'in yanındaki `<ad>_not/` klasörüne yazılır:
+Arayüzün **Notlar** sekmesinde zip klasöründeki kayıtlar listelenir; bir ya da birkaç kayıt seçilir ve notu kimin çıkaracağı belirlenir. İlerleme yüzde olarak görünür. Kayıt sekmesinde "Kayıt bitince notu da çıkar" seçilirse not kayıttan hemen sonra çıkarılır. Not, zip'in yanındaki `<ad>_not/` klasörüne yazılır:
 - `<ad>.md` ve `<ad>.docx`: özet, konuşulan konular (saatli), kararlar, aksiyon tablosu, açık sorular, ekran kareleri
 - `<ad>-transkript.txt`, `kareler/` (ekranın belirgin değiştiği en fazla 8 kare)
 
@@ -108,7 +108,8 @@ python not_cikar.py --liste
 |---|---|---|
 | **Bu bilgisayar** (varsayılan) | Yerleşik dil modeli. Mac'te mlx-lm (Apple GPU), Windows ve Linux'ta llama.cpp (NVIDIA kart varsa GPU, yoksa CPU). Transkript parçalara bölünür, her parçanın notu alınıp birleştirilir. | Yalnızca ilk kullanımda model ve paket inerken |
 | **Yerel sunucu** | Ollama, LM Studio ya da OpenAI uyumlu başka bir sunucu; adresi ve modeli sen verirsin. | Hayır |
-| **Claude** / **ChatGPT** | Transkriptin tamamı ve seçilen ekran kareleri tek istekte servise gönderilir. Sonuç en iyisidir ama veri bilgisayardan çıkar. | Evet, API anahtarı gerekir |
+| **Claude** / **ChatGPT** (API) | Transkriptin tamamı ve seçilen ekran kareleri tek istekte servise gönderilir. Veri bilgisayardan çıkar. | Evet, API anahtarı gerekir (kullanım başına ücret) |
+| **Claude Code** / **Codex** (abonelik) | Bilgisayarda kurulu ve giriş yapılmış `claude` ya da `codex` komutu çalıştırılır; transkript ve kareler ona verilir. API anahtarı gerekmez, abonelik kotasından düşer. | Evet |
 
 ### Yerleşik modeller
 | Model | Boyut | Not |
@@ -130,6 +131,28 @@ python not_cikar.py --liste
 - Arayüze girilen anahtar yalnızca bu bilgisayardaki `ayarlar.json` dosyasına yazılır (repoya girmez).
 - Gizli bilgi içeren toplantıları dışarıdaki bir servise göndermeden önce kurumunun kurallarını kontrol et; emin değilsen **Bu bilgisayar** seçeneğini kullan.
 
+### Terminal araçları (abonelik)
+- **Claude Code:** `claude` kurulu olmalı ve `claude auth login` ile giriş yapılmış olmalı. Model: `opus` (varsayılan), `sonnet`, `haiku`.
+- **Codex:** `npm i -g @openai/codex` ve `codex login` (ChatGPT hesabı). Model: Codex'te seçili olan (`~/.codex/config.toml`); başka bir ad elle yazılabilir.
+- Araç ekran karelerini kendisi açıp okur. Ses doğrudan verilmez; önce Whisper ile yazıya dökülür.
+
+### Modellerin karşılaştırması
+Aynı kayıtla ölçüldü: 1,5 saatlik Türkçe teknik toplantı, ~100 bin karakter (~30 bin token) saatli transkript, 3 ekran karesi. Bilgisayar: Apple M1, 8 GB RAM. Puan, aynı kayıttan elle düzenlenmiş bir notla karşılaştırılarak verildi (10 üzerinden; kapsam, doğruluk, yapı).
+
+| Model | Nerede | Bağlam (kullanılan / en fazla) | Süre | Puan | Gözlem |
+|---|---|---|---|---|---|
+| Claude Code `opus` | abonelik | tüm transkript tek seferde / 1M token | ~1 dk | **9** | Konuların hepsi, doğru terimler, ekran karelerindeki metin nota işlenmiş; emin olmadığı yerde "(belirsiz)" diyor. |
+| Codex (varsayılan model) | abonelik | tüm transkript tek seferde / model sınırı | ~1,5 dk | **8,5** | Konuların hepsi, çok ayrıntılı ve temkinli; Claude'a göre uzun ve tekrarlı, isimleri vermekten kaçınıyor. |
+| `qwen2.5-7b` | bu bilgisayar | ~9 bin karakterlik 11 parça / 32K token | ~20 dk | **3,5** | Ana konuları yakalıyor ama yüzeysel; sorumlulara rastgele isim atıyor, terimleri bozuyor. |
+| `gemma3-4b` | bu bilgisayar | ~9 bin karakterlik 11 parça / 128K token | ~18 dk | **2,5** | Ekran karelerini kabaca okuyor; notun yalnızca ilk bölümleri dolu, listelerde tekrar döngüsü. |
+| `qwen2.5-3b` | bu bilgisayar | ~9 bin karakterlik 11 parça / 32K token | ~9 dk | **1** | Kullanılamaz: transkripti tekrar ediyor, özet yok. |
+
+Süreler model indirme süresi hariçtir. `gemma3-12b` ve `qwen2.5-14b` 8 GB belleğe sığmadığı için ölçülmedi; 16 GB+ bellekte yerel sonucun belirgin iyileşmesi beklenir.
+
+Yerel modeller küçük bağlamla (bellek sınırı yüzünden) parça parça çalışır; parçalar arası bağlantıyı kaçırır ve kimin ne dediğini karıştırır. Önerilen kullanım:
+- **Veri dışarı çıkmamalıysa:** yerel model kaba bir taslak çıkarır, notu sonradan elle (ya da güvenilir bir ortamda) düzenle.
+- **Kaliteli not gerekiyorsa:** Claude Code ya da Codex seçeneği; abonelikle ek ücret yok.
+
 ## Günlük (karşılaştırma için)
 Her kaydın bilgileri zip içindeki `kayit_log.json` dosyasına ve `kayit_gunlugu.jsonl` dosyasına yazılır:
 - bilgisayar, işlemci ve bellek
@@ -146,6 +169,7 @@ Her kaydın bilgileri zip içindeki `kayit_log.json` dosyasına ve `kayit_gunlug
 | `baslat_windows.bat`, `baslat_mac.command`, `baslat_linux.sh` | Başlatıcılar (ilk seferde ortamı kurar) |
 | `kayit_web.py` + `kayit_web.html` | Tarayıcı arayüzü ve sunucu |
 | `kayit_islem.py` | Ekran kareleri, yazıya döküm, model indirme, zip ve günlük |
+| `kiyas.py` | aynı kayıttan farklı modellerle not çıkarıp süre ve çıktıyı karşılaştırır |
 | `not_cikar.py` | Zip'ten toplantı notu: yerleşik model, yerel sunucu ya da Claude / ChatGPT |
 | `kayit_arayuz.py` | Ses kaydedicileri (ortak kod) ve eski Tk penceresi (kullanma) |
 | `kayit_windows.py` | Windows'ta komut satırından kayıt: `python kayit_windows.py --liste` |

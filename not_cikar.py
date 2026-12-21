@@ -149,7 +149,7 @@ def _yukle(ad, gorsel, durum):
     yol = model_indir(ad, durum)
     durum(f"'{ad}' modeli yükleniyor…")
     if MLX and gorsel:
-        mv = paket("mlx_vlm", "mlx-vlm")
+        paket("PIL", "pillow"); mv = paket("mlx_vlm", "mlx-vlm")
         from mlx_vlm import load
         _YUKLU[anahtar] = ("vlm",) + tuple(load(yol))
     elif MLX:
@@ -172,15 +172,16 @@ def _yerel(ad, sistem, metin, resim, durum):
     tur, *m = _yukle(ad, bool(resim), durum)
     mesajlar = [{"role": "system", "content": sistem}, {"role": "user", "content": metin}]
     if tur == "gguf":
-        y = m[0].create_chat_completion(messages=mesajlar, temperature=0.2, max_tokens=CEVAP)
+        y = m[0].create_chat_completion(messages=mesajlar, temperature=0.2, max_tokens=CEVAP, repeat_penalty=1.15)
         return y["choices"][0]["message"]["content"].strip()
     if tur == "lm":
         model, tok = m
         from mlx_lm import generate
         istem = tok.apply_chat_template(mesajlar, add_generation_prompt=True, tokenize=False)
         try:
-            from mlx_lm.sample_utils import make_sampler
-            return generate(model, tok, prompt=istem, max_tokens=CEVAP, sampler=make_sampler(temp=0.2)).strip()
+            from mlx_lm.sample_utils import make_sampler, make_logits_processors
+            return generate(model, tok, prompt=istem, max_tokens=CEVAP, sampler=make_sampler(temp=0.2),
+                            logits_processors=make_logits_processors(repetition_penalty=1.15)).strip()
         except ImportError:
             return generate(model, tok, prompt=istem, max_tokens=CEVAP, temp=0.2).strip()
     model, islemci = m  # vlm
@@ -256,6 +257,10 @@ CEVRIMICI = {
         ("gpt-5-mini", "daha ucuz, hızlı"),
         ("gpt-4.1", "eski nesil")]},
 }
+CEVRIMICI["claude_cli"] = {"ad": "Claude Code (abonelik)", "model": "opus", "ortam": None, "komut": "claude", "modeller": [
+    ("opus", "önerilen"), ("sonnet", "daha hızlı"), ("haiku", "en hızlı")]}
+CEVRIMICI["codex_cli"] = {"ad": "Codex / ChatGPT (abonelik)", "model": "varsayılan", "ortam": None, "komut": "codex", "modeller": [
+    ("varsayılan", "Codex'te seçili model (~/.codex/config.toml)")]}
 YEDEKLI = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")  # reddedilirse sunucu tarafında yedek modele geçebilenler
 
 TEK_ISTEM = """Aşağıda bir toplantının otomatik yazıya dökülmüş transkriptinin tamamı{kare_notu} var.
@@ -295,6 +300,8 @@ def _b64(f):
 
 
 def sor_cevrimici(saglayici, model, anahtar, sistem, metin, resimler=()):
+    if saglayici.endswith("_cli"):
+        return sor_cli(saglayici, model, sistem, metin, resimler)
     if saglayici == "claude":
         anthropic = paket("anthropic", "anthropic")
         istemci = anthropic.Anthropic(api_key=anahtar) if anahtar else anthropic.Anthropic()
@@ -313,6 +320,38 @@ def sor_cevrimici(saglayici, model, anahtar, sistem, metin, resimler=()):
     y = istemci.chat.completions.create(model=model, messages=[{"role": "system", "content": sistem},
                                                                {"role": "user", "content": icerik}])
     return y.choices[0].message.content.strip()
+
+
+def sor_cli(saglayici, model, sistem, metin, resimler):
+    """Abonelikle giriş yapılmış terminal aracını (claude / codex) çalıştırır; API anahtarı gerekmez.
+    Transkript istemle birlikte stdin'den gider, ekran kareleri dosya olarak verilir."""
+    komut = shutil.which(CEVRIMICI[saglayici]["komut"])
+    if not komut:
+        raise RuntimeError(f"'{CEVRIMICI[saglayici]['komut']}' komutu bulunamadı. Aracı kurup bir kez giriş yap.")
+    kl = os.path.dirname(resimler[0]) if resimler else tempfile.mkdtemp()
+    adlar = [os.path.basename(r) for r in resimler]
+    istem = sistem + "\n\n" + metin
+    if saglayici == "claude_cli":
+        if adlar:
+            istem += ("\n\nEkran kareleri bu klasörde: " + ", ".join(adlar) + ". Her birini Read aracıyla aç ve notta kullan.")
+        istem += "\n\nYalnızca notun Markdown metnini yaz; dosya oluşturma, açıklama ekleme."
+        arg = [komut, "-p", "--model", model, "--allowedTools", "Read", "--output-format", "text"]
+    else:
+        cikti = os.path.join(kl, ".codex_cevap.md")
+        arg = [komut, "exec", "--skip-git-repo-check", "-s", "read-only", "-o", cikti]
+        if model and model != "varsayılan": arg += ["-m", model]
+        for r in resimler: arg += ["-i", r]
+        istem += "\n\nYalnızca notun Markdown metnini yaz; dosya oluşturma, komut çalıştırma."
+        arg.append("-")
+    ortam = {k: v for k, v in os.environ.items() if not (k.startswith("CLAUDE") or k == "ANTHROPIC_BASE_URL")}
+    r = subprocess.run(arg, input=istem, capture_output=True, text=True, encoding="utf-8", cwd=kl, timeout=3600, env=ortam)
+    if r.returncode:
+        cikis = r.stderr or r.stdout
+        hata = " ".join(l for l in cikis.splitlines() if "rror" in l)[-400:] or cikis[-300:]
+        raise RuntimeError(f"{CEVRIMICI[saglayici]['ad']} çalışmadı (giriş yapıldı mı?): {hata}")
+    if saglayici == "codex_cli":
+        y = open(cikti, encoding="utf-8").read(); os.remove(cikti); return y.strip()
+    return r.stdout.strip()
 
 
 # ---------- girdi ----------
@@ -425,10 +464,10 @@ Satırlar "[saat] Konuşan: metin" biçiminde; "Ben" kaydı alan kişi, "Diğerl
 Yazıya dökmede yanlış duyulmuş kelimeler olabilir; bağlamdan doğrusunu çıkar.{terim}
 
 Bu bölüm için kısa ve madde madde şunları yaz:
-- KONULAR: konuşulan her konu için bir başlık ve 1-3 maddelik açıklama; başlangıç saatini [SS:DD] olarak ekle
+- KONULAR: konuşulan her konu için bir başlık ve 1-3 maddelik açıklama; satırlarda saat varsa başlangıç saatini [SS:DD] olarak ekle, yoksa saat yazma
 - KARARLAR: açıkça verilen kararlar
 - AKSİYONLAR: kim / ne / ne zamana kadar (bilinmiyorsa "belirsiz")
-- AÇIK SORULAR: cevabı bekleyen konular
+- AÇIK SORULAR: toplantıda gerçekten sorulup cevabı bekleyen konular (en fazla 5, kendi sorularını ekleme)
 Bölümde o başlığa giren bir şey yoksa "yok" yaz.
 
 TRANSKRİPT:
@@ -456,7 +495,7 @@ Bunları tekrarları atarak tek ve düzenli bir toplantı notunda birleştir. Ç
 ## Açık sorular / takip edilecekler
 - <madde>
 
-Kurallar: notlarda olmayan bir şey ekleme; isim yalnızca notlarda geçiyorsa yaz; boş bölüm kalırsa "Yok." yaz.
+Kurallar: notlarda olmayan bir şey ekleme; isim yalnızca notlarda geçiyorsa yaz; saat bilinmiyorsa başlığa saat yazma; teslim tarihi söylenmediyse "belirsiz" yaz; açık sorular en fazla 8 madde ve tekrarsız olsun; boş bölüm kalırsa "Yok." yaz.
 
 BÖLÜM NOTLARI:
 {notlar}{kareler}"""
@@ -543,7 +582,8 @@ def _son_ek(icerik, kare_satir, model, yer, yol):
 
 def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
     bilgi = CEVRIMICI[saglayici]
-    anahtar = anahtar or os.environ.get(bilgi["ortam"])
+    anahtar = anahtar or (os.environ.get(bilgi["ortam"]) if bilgi["ortam"] else None)
+    anahtar = None if saglayici.endswith("_cli") else anahtar
     if not anahtar and saglayici == "openai":
         raise RuntimeError(f"{bilgi['ad']} için API anahtarı gerekli (arayüzden gir ya da {bilgi['ortam']} ortam değişkeni).")
     durum("Zip açılıyor…", 0)
@@ -557,7 +597,7 @@ def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
         resimler.append(kopya)
         kare_satir.append((os.path.basename(kare)[:-4].replace("-", ":"), os.path.basename(kopya), ""))
     terim = ki.terimler()
-    terim = f"\nDoğru yazılışı bilinen terimler: {terim}" if terim else ""
+    terim = f"\nDoğru yazılışı bilinen terimler (yalnızca yazım için; buradaki kişi adlarını konuşmacı ya da sorumlu olarak atama): {terim}" if terim else ""
     kare_notu = (" ve toplantı sırasında ekranda paylaşılan görüntülerden seçilmiş kareler (sırasıyla saatleri: "
                  + ", ".join(s for s, _, _ in kare_satir) + ")") if resimler else ""
     durum(f"Not çıkarılıyor: {bilgi['ad']} ({model}), transkript ve {len(resimler)} ekran karesi gönderildi, cevap bekleniyor…", 40)
@@ -593,7 +633,7 @@ def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None,
     satirlar = temizle(metin)
     parcalar = parcala(satirlar)
     terim = ki.terimler()
-    terim = f"\nDoğru yazılışı bilinen terimler: {terim}" if terim else ""
+    terim = f"\nDoğru yazılışı bilinen terimler (yalnızca yazım için; buradaki kişi adlarını konuşmacı ya da sorumlu olarak atama): {terim}" if terim else ""
 
     notlar = []
     for i, p in enumerate(parcalar, 1):
@@ -609,14 +649,23 @@ def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None,
         if gorsel:
             durum(f"Ekran kareleri okunuyor: {j}/{len(secilen)} ({gorsel})", 85 + int(7 * (j - 1) / len(secilen)))
             try: aciklama = sor(url, gorsel, SISTEM, KARE_ISTEM, kopya, durum)
-            except Exception as e: aciklama = f"(okunamadı: {e})"
+            except Exception as e: aciklama = f"(okunamadı: {str(e).splitlines()[0][:120]})"
         kare_satir.append((os.path.basename(kare)[:-4].replace("-", ":"), os.path.basename(kopya), aciklama))
 
     kare_notu = ", ardından o sırada ekranda görünenlerin açıklamaları" if gorsel and kare_satir else ""
     kare_metin = ("\n\nEKRAN KARELERİ:\n" + "\n".join(f"- [{s}] {a}" for s, _, a in kare_satir)) if kare_notu else ""
     durum(f"Bölüm notları birleştiriliyor ({model})", 92)
-    icerik = sor(url, model, SISTEM, BIRLESTIR_ISTEM.format(kare_notu=kare_notu, notlar="\n\n".join(notlar), kareler=kare_metin), durum=durum)
-    icerik = re.sub(r"^```(?:markdown)?\s*|\s*```$", "", icerik.strip())
+    istem = BIRLESTIR_ISTEM.format(kare_notu=kare_notu, notlar="\n\n".join(notlar), kareler=kare_metin)
+    icerik = ""
+    for deneme in range(2):  # küçük modeller bazen notu yazmak yerine yorum yapar: biçimi denetle
+        icerik = re.sub(r"^```(?:markdown)?\s*|\s*```$", "", sor(url, model, SISTEM, istem, durum=durum).strip())
+        if icerik.lstrip().startswith("#") and "konuşulan konular" in icerik.lower().replace("İ", "i"): break
+        durum(f"Birleştirme beklenen biçimde değil, yeniden deneniyor ({model})", 96)
+        istem = ("GÖREV: Aşağıdaki bölüm notlarından TEK bir toplantı notu yaz. Notları değerlendirme, övme ya da "
+                 "yorumlama; yalnızca istenen Markdown notu yaz ve ilk satır '# ' ile başlasın.\n\n" + istem)
+    else:
+        icerik = ("# Toplantı notu (bölüm bölüm)\n\n## Kısa özet\n(Model notları birleştiremedi; bölüm notları aşağıda.)\n\n"
+                  "## Konuşulan konular\n\n" + "\n\n".join(notlar))
 
     icerik = _son_ek(icerik, kare_satir, model, "bu bilgisayarda", yol)
     md, word = _yaz(yol, klasor, ad, icerik, "\n\n".join(notlar), kare_satir, None, hedef)
@@ -633,7 +682,7 @@ if __name__ == "__main__":
     a.add_argument("--url", default=VARS_URL, help="OpenAI uyumlu sunucu (ör. Ollama http://127.0.0.1:11434); boş = yerleşik model")
     a.add_argument("--whisper", default=None, help="transkript yoksa kullanılacak Whisper modeli")
     a.add_argument("--liste", action="store_true", help="modelleri listele")
-    a.add_argument("--servis", choices=["yerel", *CEVRIMICI], default="yerel", help="yerel (varsayılan) ya da çevrimiçi: claude, openai")
+    a.add_argument("--servis", choices=["yerel", *CEVRIMICI], default="yerel", help="yerel (varsayılan); claude, openai (API); claude_cli, codex_cli (terminal aracı, abonelik)")
     g = a.parse_args()
     if g.liste or not g.zip:
         for m in modeller(g.url): print(f"{m['ad']:14} {'indirildi' if m['hazir'] else '         '}  {m['aciklama']}")

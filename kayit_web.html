@@ -57,6 +57,8 @@
  <option value="sunucu">Yerel sunucu (Ollama, LM Studio…)</option>
  <option value="claude">Claude (Anthropic, çevrimiçi)</option>
  <option value="openai">ChatGPT (OpenAI, çevrimiçi)</option>
+ <option value="claude_cli">Claude Code (abonelik, terminal aracı)</option>
+ <option value="codex_cli">Codex / ChatGPT (abonelik, terminal aracı)</option>
 </select>
 <div id="nurlK"><label>Sunucu adresi</label><input type="text" id="nurl" placeholder="http://127.0.0.1:11434"></div>
 <label>Model</label><input type="text" id="nmodel" list="nmodeller"><datalist id="nmodeller"></datalist>
@@ -110,9 +112,9 @@ setInterval(isler,2000);
 let NM=[];
 function liste(id,l){$(id).innerHTML=l.map(x=>`<option value="${String(x).replace(/"/g,"&quot;")}">`).join("")}
 function servisGoster(c){const v=$("nservis").value;$("nurlK").style.display=v=="sunucu"?"":"none";
- $("nanahK").style.display=(v=="claude"||v=="openai")?"":"none";$("nkareK").style.display=(v=="claude"||v=="openai")?"none":"";
+ $("nanahK").style.display=(v=="claude"||v=="openai")?"":"none";$("nkareK").style.display=["claude","openai","claude_cli","codex_cli"].includes(v)?"none":"";
  if(c&&c.anahtar_var!==undefined)$("nanah").placeholder=c.anahtar_var?"kayıtlı (değiştirmek için yaz)":(v=="claude"?"boş: ANTHROPIC_API_KEY / ant auth login":"anahtarı yapıştır")}
-function modelBilgi(){const m=NM.find(x=>x.ad==$("nmodel").value),c=["claude","openai"].includes($("nservis").value);$("nmodelB").textContent=m?(m.aciklama+(c?"":(m.hazir?" · indirildi":" · ilk kullanımda iner"))):(c?"listede yoksa model adını kendin yazabilirsin":"")}
+function modelBilgi(){const m=NM.find(x=>x.ad==$("nmodel").value),c=["claude","openai","claude_cli","codex_cli"].includes($("nservis").value);$("nmodelB").textContent=m?(m.aciklama+(c?"":(m.hazir?" · indirildi":" · ilk kullanımda iner"))):(c?"listede yoksa model adını kendin yazabilirsin":"")}
 async function llmYukle(servis){const c=await post("/llm",{servis,url:servis===undefined?undefined:($("nservis").value=="sunucu"?$("nurl").value:"")});
  $("nservis").value=c.servis=="yerel"&&c.url?"sunucu":c.servis;$("nurl").value=c.url||"";$("nmodel").value=c.model;$("nkare").checked=c.kareleri_oku;
  NM=c.modeller;liste("nmodeller",NM.map(x=>x.ad)); servisGoster(c);modelBilgi();if($("nservis").value=="sunucu"&&!NM.length)$("nmodelB").textContent="⚠ Sunucuya ulaşılamadı."}
