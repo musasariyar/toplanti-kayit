@@ -57,8 +57,8 @@ Varsayılan model **large-v3**; en doğru sonucu verir. Arayüzden large-v3-turb
   - İnternet yoksa ya da indirme engelliyse, model klasörünü başka bir bilgisayardan aynı yere kopyalaman yeterli. Örneğin `modeller/large-v3/model.bin` dosyası ve yanındaki json dosyaları.
 - **Mac:** mlx modelleri Hugging Face önbelleğine (`~/.cache/huggingface`) iner.
 
-## Kurulumsuz Windows paketi (internetsiz şirket bilgisayarı)
-Python, ffmpeg ve modeller dahil hazır bir paket de var (`ToplantiKaydi\`):
+## Kurulumsuz Windows paketi (internetsiz ya da kısıtlı bilgisayarlar)
+Python, ffmpeg ve modeller dahil, kurulum gerektirmeyen bir klasör düzeni de kullanılabilir (`ToplantiKaydi\`):
 
 ```
 ToplantiKaydi\
@@ -69,12 +69,12 @@ ToplantiKaydi\
   Baslat.bat
 ```
 
-Paketin içindeki `uygulama\` klasörü bu repodur. Paket büyük olduğu için repoya konmadı; Mac'te `windows_paket/` altında üretilir.
+Paketin içindeki `uygulama\` klasörü bu repodur. Paket büyük olduğu için repoya konmadı; Python'un "embeddable" sürümü, ffmpeg ve modeller elle bu düzende bir araya getirilir.
 
 - **Çalıştırmak için:** `Baslat.bat`. Ya da `uygulama\baslat_windows.bat`; bu dosya paketin Python'unu ve ffmpeg'ini kendisi bulur.
 - **Kodu güncellemek için:**
   ```bash
-  cd T:\ToplantiKaydi\uygulama
+  cd ToplantiKaydi\uygulama
   git pull
   ```
 
@@ -87,9 +87,14 @@ Paketin içindeki `uygulama\` klasörü bu repodur. Paket büyük olduğu için 
     - `kareler/`
     - `kayit_log.json`
     - Yazıya döküm burada yapıldıysa `.txt` (`[SS:DD:ss] Ben/Diğerleri: …`) ve `.srt`
-  - *Mac kuyruğuna bırak* / *Claude'u hemen çalıştır*: yalnızca Mac'te ve not projesiyle birlikte kullanılır.
+  - Mac'teki diğer iki seçenek (kuyruğa bırakma, otomatik işleme) yazarın kendi not akışına bağlıdır; kullanmıyorsan *Zip hazırla* yeterli.
 - **Yazıya döküm**: *Sonra* (zip'e yalnızca ses ve kareler girer) ya da *Bu bilgisayarda* (kayıt bitince).
 - **Terim listesi (isteğe bağlı):** Uygulamanın yanına ya da bir üst klasöre konan `terimler.txt`, Whisper'a ipucu olarak verilir. Ürün ve kişi adları gibi yanlış duyulan terimler için kullanılır. Kişiye özel olduğu için repoya girmez.
+
+## Kayıttan toplantı notuna
+Zip, toplantı notu çıkarmak için gereken her şeyi içerir: zaman damgalı transkript (`.txt`, `.srt`), konuşulanların hangi kanaldan geldiği (Ben/Diğerleri) ve o anda ekranda ne paylaşıldığını gösteren kareler. Transkripti ve seçtiğin kareleri bir yapay zeka asistanına ya da kullandığın not aracına verip özet, kararlar ve aksiyon listesi çıkarabilirsin. Kareler, sunumdaki isim ve terimlerle transkriptteki yanlış duyulmuş kelimeleri düzeltmeye de yarar.
+
+Gizli bilgi içeren toplantıları dışarıdaki bir servise vermeden önce kurumunun kurallarını kontrol et.
 
 ## Günlük (karşılaştırma için)
 Her kaydın bilgileri zip içindeki `kayit_log.json` dosyasına ve `kayit_gunlugu.jsonl` dosyasına yazılır:
