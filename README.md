@@ -149,11 +149,11 @@ Aynı kayıtla ölçüldü: 1,5 saatlik Türkçe teknik toplantı, ~100 bin kara
 
 Aynı kayıt şirket Windows dizüstüsünde (yalnızca CPU, GPU yok, taşınabilir paket) de çalıştırıldı:
 
-| Model | Süre | Not uzunluğu |
-|---|---|---|
-| Claude Code `opus` | ~2 dk | ~20 bin karakter |
-| `gemma3-4b` (llama.cpp, CPU) | ~58 dk | ~2,8 bin karakter |
-| `qwen2.5-7b` (llama.cpp, CPU) | ~57 dk | ~3,2 bin karakter |
+| Model | Süre | Not uzunluğu | Puan | Gözlem |
+|---|---|---|---|---|
+| Claude Code `opus` | ~2 dk | ~20 bin karakter | **9** | Mac'teki sonuçla aynı kalitede; 17 konu başlığı, ekran karesindeki belge maddelenmiş. |
+| `qwen2.5-7b` (llama.cpp, CPU) | ~57 dk | ~3,2 bin karakter | **4** | Ana konu (1G/10G case, uplink, VDS, import) yakalanmış, açık sorular listesi işe yarar; terimler bozuk ("teknik teyze"), sorumlular uydurma. |
+| `gemma3-4b` (llama.cpp, CPU) | ~58 dk | ~2,8 bin karakter | **2** | Tarih yanlış (2023), ana konu (1G/10G) yok, toplantıda olmayan kişilere aksiyon atanmış, "HGX" gibi uydurma terimler. |
 
 GPU'suz Windows'ta yerel modeller bir saate yakın sürüyor ve Claude'un notunun yedide biri kadar kısa bir taslak çıkarıyor; bu bilgisayarlarda da Claude Code önerilir.
 
