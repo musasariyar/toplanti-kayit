@@ -45,7 +45,7 @@ def main():
     if len(sys.argv) > 2 and sys.argv[1] == "--tek":
         r = tek(sys.argv[2], sys.argv[3], sys.argv[4])
         print("SONUC " + json.dumps(r, ensure_ascii=False)); return
-    zip_yol, modeller = sys.argv[1], sys.argv[2:]
+    zip_yol, modeller = os.path.abspath(sys.argv[1]), sys.argv[2:]  # alt süreç uygulama klasöründen çalıştığı için mutlak yol
     cikti = zip_yol[:-4] + "_kiyas"; os.makedirs(cikti, exist_ok=True)
     yol = os.path.join(cikti, "sonuc.json")
     sonuc = json.load(open(yol, encoding="utf-8")) if os.path.exists(yol) else {}
