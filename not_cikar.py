@@ -431,7 +431,7 @@ def parcala(satirlar, boyut=PARCA_KARAKTER):
 
 def kare_sec(klasor, en_fazla=KARE_SAYISI, esik=0.12):
     """Ekranın belirgin değiştiği kareleri seçer (dosya boyutu farkıyla kaba tespit), sonra eşit aralıkla seyreltir."""
-    kareler = sorted(glob.glob(os.path.join(klasor, "kareler", "*.jpg")))
+    kareler = [f for f in sorted(glob.glob(os.path.join(klasor, "kareler", "*.jpg"))) if os.path.getsize(f) > 2048]  # boş/yarım kareler hariç
     if not kareler: return []
     secilen, onceki = [], None
     for f in kareler:
@@ -541,7 +541,10 @@ def md_docx(md, docx, kok):
             continue
         elif (m := re.match(r"^!\[[^\]]*\]\(([^)]+)\)", s)):
             yol = os.path.join(kok, m.group(1))
-            if os.path.exists(yol): d.add_picture(yol, width=Inches(6.2))
+            try:
+                if os.path.exists(yol): d.add_picture(yol, width=Inches(6.2))
+            except Exception:  # bozuk ya da yarım kalmış kare: Word'ü bozmasın
+                d.add_paragraph(f"(görüntü eklenemedi: {os.path.basename(yol)})")
         elif (m := re.match(r"^\s*[-*]\s+(.*)", s)):
             yazi(d.add_paragraph(style="List Bullet"), m.group(1))
         elif (m := re.match(r"^\s*\d+[.)]\s+(.*)", s)):
