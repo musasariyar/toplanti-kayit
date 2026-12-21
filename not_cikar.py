@@ -563,6 +563,13 @@ def _yaz(yol, klasor, ad, icerik, ara, kare_satir, kaynak_adi, hedef):
     tx = [f for f in glob.glob(os.path.join(klasor, "*.txt")) if not os.path.basename(f).startswith("kayit_")]
     if tx: shutil.copy(tx[0], os.path.join(hedef, ad + "-transkript.txt"))
     word = md_docx(icerik, os.path.join(hedef, ad + ".docx"), hedef)
+    meta = {"ad": ad}  # yerleştirme betikleri için: konu ve saat aralığı
+    try:
+        log = json.load(open(os.path.join(klasor, "kayit_log.json"), encoding="utf-8"))
+        meta.update({x: log.get(x) for x in ("konu", "baslangic", "bitis")})
+    except Exception:
+        pass
+    with open(os.path.join(hedef, "meta.json"), "w", encoding="utf-8") as f: json.dump(meta, f, ensure_ascii=False, indent=1)
     if klasor.startswith(tempfile.gettempdir()):
         ust = klasor
         while os.path.dirname(ust).startswith(tempfile.gettempdir()) and not os.path.basename(ust).startswith("not_"):

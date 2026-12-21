@@ -163,6 +163,10 @@ Yerel modeller küçük bağlamla (bellek sınırı yüzünden) parça parça ç
 - **Veri dışarı çıkmamalıysa:** yerel model kaba bir taslak çıkarır, notu sonradan elle (ya da güvenilir bir ortamda) düzenle.
 - **Kaliteli not gerekiyorsa:** Claude Code ya da Codex seçeneği; abonelikle ek ücret yok.
 
+### Notu arşive otomatik yerleştirme
+- Kayıt sekmesindeki **Konu** alanı (isteğe bağlı) `kayit_log.json`'a, not çıkınca da `<kayıt>_not/meta.json`'a yazılır (konu, başlangıç, bitiş).
+- `ayarlar.json`'a `"not_sonra_komut": "<komut>"` eklenirse her not bittiğinde bu komut not klasörünün yoluyla çalıştırılır. Notu kendi klasör düzenine taşıyan, Word/özet üreten ya da başka bir yere eşitleyen bir betik bağlamak için kullanılır.
+
 ## Günlük (karşılaştırma için)
 Her kaydın bilgileri zip içindeki `kayit_log.json` dosyasına ve `kayit_gunlugu.jsonl` dosyasına yazılır:
 - bilgisayar, işlemci ve bellek

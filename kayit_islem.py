@@ -260,7 +260,7 @@ def bitir(gecici, bas, bit, ayar, durum):
     ad = f"{bas:%Y-%m-%d %H-%M-%S}"
     klasor = os.path.join(gecici, ad); os.makedirs(klasor, exist_ok=True)
     log = {"ad": ad, "baslangic": bas.isoformat(timespec="seconds"), "bitis": bit.isoformat(timespec="seconds"),
-           "kayit_sn": round((bit - bas).total_seconds()), "cihaz": cihaz_bilgisi(),
+           "kayit_sn": round((bit - bas).total_seconds()), "konu": ayar.get("konu") or None, "cihaz": cihaz_bilgisi(),
            "secimler": {k: ayar.get(k) for k in ("mik", "hop", "ekr", "aralik", "dokum", "model")}, "dosyalar": {}}
     sesler = []
     for o in ("diger", "ben"):

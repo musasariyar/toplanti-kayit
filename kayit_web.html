@@ -23,6 +23,7 @@
 <h1>Toplantı Kaydı</h1>
 <div class="sek"><button id="sk_kayit" class="ac" onclick="sekme('kayit')">● Kayıt</button><button id="sk_not" onclick="sekme('not')">📝 Notlar</button></div>
 <div id="tab_kayit">
+<label>Konu (isteğe bağlı; notun hangi klasöre gideceği, ör. VCF)</label><input type="text" id="konu" placeholder="boş bırakılırsa konuyu not çıkarılırken seçilir">
 <label>Mikrofon (ben)</label><select id="mik"></select>
 <label id="hopL">Sistem sesi / hoparlör</label><select id="hop"></select>
 <label>Ekran görüntüsü</label>
@@ -82,7 +83,7 @@ function doldur(s,l,v){s.innerHTML="";for(const x of l){const o=document.createE
 async function post(p,b){const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});return r.json()}
 fetch("/cihazlar").then(r=>r.json()).then(c=>{
  doldur($("mik"),c.mik,c.sec.mik);doldur($("hop"),c.hop,c.sec.hop);doldur($("ekr"),c.ekr,c.sec.ekr);
- $("kuyruk").value=c.sec.kuyruk;$("cikti").value=c.sec.cikti;$("aralik").value=c.sec.aralik;
+ $("kuyruk").value=c.sec.kuyruk;$("cikti").value=c.sec.cikti;$("aralik").value=c.sec.aralik;$("konu").value=c.sec.konu||"";
  doldur($("model"),c.modeller,c.sec.model);$("otonot").checked=!!c.sec.otomatik_not;
  if(c.win){for(const e of document.querySelectorAll(".mac"))e.remove();if(c.sec.sonra!="zip")c.sec.sonra="zip"}
  (document.querySelector(`input[name=sonra][value=${c.sec.sonra}]`)||{}).checked=true;
@@ -91,7 +92,7 @@ fetch("/cihazlar").then(r=>r.json()).then(c=>{
 });
 $("bas").onclick=async()=>{const r=await post("/baslat",{mik:$("mik").value,hop:$("hop").value,ekr:$("ekr").value,
  kuyruk:$("kuyruk").value,sonra:document.querySelector("input[name=sonra]:checked").value,
- dokum:document.querySelector("input[name=dokum]:checked").value,model:$("model").value,aralik:+$("aralik").value,cikti:$("cikti").value,otomatik_not:$("otonot").checked});if(r.hata)alert(r.hata);guncelle()};
+ dokum:document.querySelector("input[name=dokum]:checked").value,model:$("model").value,aralik:+$("aralik").value,cikti:$("cikti").value,otomatik_not:$("otonot").checked,konu:$("konu").value.trim()});if(r.hata)alert(r.hata);guncelle()};
 function goster(){const z=document.querySelector("input[name=sonra]:checked").value=="zip";
  $("zipAyar").style.display=z?"":"none";$("kuyrukAyar").style.display=z?"none":""}
 for(const r of document.querySelectorAll("input[name=sonra]"))r.onchange=goster;

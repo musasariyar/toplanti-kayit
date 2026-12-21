@@ -1,7 +1,7 @@
 """Toplantı kaydı - tarayıcı arayüzü (Mac + Windows). Çalıştırınca http://127.0.0.1:8765 açılır.
 Kayıt mantığı kayit_arayuz.py ile ortaktır (Tk penceresi yeni macOS'ta tıklama kaçırdığı için bu tercih edilir).
 """
-import shutil, datetime, glob, json, os, sys, tempfile, threading, webbrowser
+import shutil, shlex, subprocess, datetime, glob, json, os, sys, tempfile, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 BURASI_ = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BURASI_)
@@ -75,7 +75,12 @@ def _not_isci():
         try:
             _, m = nc.cikar(a["zip"], a["llm_model"], a.get("llm_url", ""), bool(a.get("kareleri_oku")), a.get("model"), durum_,
                             saglayici=a["servis"], anahtar=a.get("anahtar"))
-            kayit.update(durum="bitti", mesaj=m, yuzde=None, klasor=os.path.join(os.path.dirname(a["zip"]), os.path.basename(a["zip"])[:-4] + "_not"))
+            hedef = os.path.join(os.path.dirname(a["zip"]), os.path.basename(a["zip"])[:-4] + "_not")
+            kayit.update(durum="bitti", mesaj=m, yuzde=None, klasor=hedef)
+            komut = k.ayar_oku().get("not_sonra_komut")  # isteğe bağlı: not klasörünü arşive yerleştiren betik
+            if komut:
+                subprocess.Popen([*shlex.split(komut), hedef], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                gunluk(f"[{kayit['ad']}] not sonrası komut çalıştırıldı: {komut}")
         except Exception as e:
             import traceback
             m = f"Hata: {e}"; kayit.update(durum="hata", mesaj=m, yuzde=None); gunluk(traceback.format_exc())
@@ -190,7 +195,7 @@ def cihazlar():
             "sec": {"mik": a.get("mik") if a.get("mik") in mik else vm, "hop": a.get("hop") if a.get("hop") in hop else vh,
                     "ekr": a.get("ekr", k.YOK), "kuyruk": a.get("kuyruk", k.VARS_KUYRUK), "sonra": a.get("sonra", "zip"),
                     "dokum": a.get("dokum", "burada"), "model": a.get("model", next(iter(ki.MODELLER))),
-                    "aralik": a.get("aralik", 10), "cikti": a.get("cikti", VARS_CIKTI), "otomatik_not": a.get("otomatik_not", False)},
+                    "aralik": a.get("aralik", 10), "cikti": a.get("cikti", VARS_CIKTI), "otomatik_not": a.get("otomatik_not", False), "konu": a.get("konu", "")},
             "modeller": list(ki.MODELLER),
             "win": not k.MAC}  # Mac'e özel seçenekler (kuyruk, komut) yalnızca Mac'te
 
@@ -200,7 +205,7 @@ def baslat(a):
     if a["mik"] == k.YOK and a["hop"] == k.YOK: return "En az bir ses kaynağı seç."
     a["otomatik_not"] = bool(a.get("otomatik_not"))
     a["aralik"] = max(2, int(a.get("aralik") or 10))
-    k.ayar_yaz({**k.ayar_oku(), **{x: a[x] for x in ("mik", "hop", "ekr", "kuyruk", "sonra", "dokum", "model", "aralik", "cikti", "otomatik_not")}})
+    k.ayar_yaz({**k.ayar_oku(), **{x: a[x] for x in ("mik", "hop", "ekr", "kuyruk", "sonra", "dokum", "model", "aralik", "cikti", "otomatik_not")}, "konu": a.get("konu", "")})
     D["gecici"], D["bas"], D["ayar"] = tempfile.mkdtemp(prefix="toplanti_"), datetime.datetime.now(), a
     # Mac: BlackHole'a ses gitsin diye çıkışı Multi-Output'a al, bitince geri dön
     D["eski_cikis"] = None
