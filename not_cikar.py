@@ -368,7 +368,14 @@ def video_ac(yol, durum=yazdir):
     sn = ki.sure(yol)
     m = re.search(r"(\d{4})-?(\d\d)-?(\d\d)[ _T-]+(\d\d)[-.:h]?(\d\d)[-.:m]?(\d\d)?", ad)
     try: bas = datetime.datetime(*[int(x or 0) for x in m.groups()])
-    except Exception: bas = datetime.datetime.fromtimestamp(os.path.getmtime(yol) - sn)
+    except Exception:
+        bas = None
+        try:  # videonun gömülü oluşturma zamanı (Teams/telefon kayıtları; UTC)
+            ct = subprocess.run([ki.FFPROBE, "-v", "error", "-show_entries", "format_tags=creation_time", "-of", "csv=p=0", yol],
+                                capture_output=True, text=True).stdout.strip()
+            if ct: bas = datetime.datetime.fromisoformat(ct.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+        except Exception: pass
+        bas = bas or datetime.datetime.fromtimestamp(os.path.getmtime(yol) - sn)
     durum("Videodan ses çıkarılıyor…", 1)
     subprocess.run([ki.FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-i", yol, "-vn", "-ac", "1", "-ar", "16000",
                     os.path.join(klasor, ad + "-diger.wav")], check=True)
