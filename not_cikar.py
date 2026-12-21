@@ -459,7 +459,7 @@ def transkript(klasor, ad, whisper_model, durum):
         kayma = log.get("dosyalar", {}).get("ben" if etiket == "Ben" else "diger", {}).get("baslama_gecikmesi_sn", 0)
         tum += [(a + kayma, etiket, t) for a, _, t in seg]
     if not tum:
-        raise RuntimeError("Zip'te transkript ya da ses dosyası bulunamadı.")
+        raise RuntimeError("Kayıtta konuşma bulunamadı (ses kanalları sessiz)." if sesler else "Zip'te transkript ya da ses dosyası bulunamadı.")
     tum.sort()
     metin = "".join(f"[{(bas + datetime.timedelta(seconds=a)):%H:%M:%S}] {e}: {t}\n" for a, e, t in tum)
     with open(os.path.join(klasor, ad + ".txt"), "w", encoding="utf-8") as f:
