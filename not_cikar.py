@@ -506,6 +506,15 @@ KARE_ISTEM = ("Bu, bir toplantıda ekranda paylaşılan görüntü. 2-3 cümleyl
 
 
 # ---------- Word ----------
+def _jfif(yol):
+    """python-docx JFIF/Exif başlığı olmayan JPEG'i (ör. ffmpeg'in 'Lavc' yorumuyla başlayanlar) tanımaz: başlık ekle."""
+    import io
+    b = open(yol, "rb").read()
+    if b[:2] == b"\xff\xd8" and b[2:4] not in (b"\xff\xe0", b"\xff\xe1"):
+        b = b[:2] + b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00" + b[2:]
+    return io.BytesIO(b)
+
+
 def md_docx(md, docx, kok):
     """Basit Markdown -> Word: başlıklar, maddeler, numaralı liste, tablo, resim, **kalın**."""
     try:
@@ -542,7 +551,7 @@ def md_docx(md, docx, kok):
         elif (m := re.match(r"^!\[[^\]]*\]\(([^)]+)\)", s)):
             yol = os.path.join(kok, m.group(1))
             try:
-                if os.path.exists(yol): d.add_picture(yol, width=Inches(6.2))
+                if os.path.exists(yol): d.add_picture(_jfif(yol), width=Inches(6.2))
             except Exception:  # bozuk ya da yarım kalmış kare: Word'ü bozmasın
                 d.add_paragraph(f"(görüntü eklenemedi: {os.path.basename(yol)})")
         elif (m := re.match(r"^\s*[-*]\s+(.*)", s)):
