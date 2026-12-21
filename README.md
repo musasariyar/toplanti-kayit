@@ -134,7 +134,7 @@ python not_cikar.py --liste
 ### Terminal araçları (abonelik)
 - **Claude Code:** `claude` kurulu olmalı ve `claude auth login` ile giriş yapılmış olmalı. Model: `opus` (varsayılan), `sonnet`, `haiku`.
 - **Codex:** `npm i -g @openai/codex` ve `codex login` (ChatGPT hesabı). Model: Codex'te seçili olan (`~/.codex/config.toml`); başka bir ad elle yazılabilir.
-- Araç ekran karelerini kendisi açıp okur. Ses doğrudan verilmez; önce Whisper ile yazıya dökülür.
+- Araç ekran karelerini kendisi açıp okur (en fazla 40 kare; diğer seçeneklerde 8). Ses doğrudan verilmez; önce Whisper ile yazıya dökülür.
 
 ### Modellerin karşılaştırması
 Aynı kayıtla ölçüldü: 1,5 saatlik Türkçe teknik toplantı, ~100 bin karakter (~30 bin token) saatli transkript, 3 ekran karesi. Bilgisayar: Apple M1, 8 GB RAM. Puan, aynı kayıttan elle düzenlenmiş bir notla karşılaştırılarak verildi (10 üzerinden; kapsam, doğruluk, yapı).

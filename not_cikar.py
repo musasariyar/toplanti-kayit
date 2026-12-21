@@ -429,14 +429,14 @@ def parcala(satirlar, boyut=PARCA_KARAKTER):
     return parcalar
 
 
-def kare_sec(klasor, en_fazla=KARE_SAYISI):
+def kare_sec(klasor, en_fazla=KARE_SAYISI, esik=0.12):
     """Ekranın belirgin değiştiği kareleri seçer (dosya boyutu farkıyla kaba tespit), sonra eşit aralıkla seyreltir."""
     kareler = sorted(glob.glob(os.path.join(klasor, "kareler", "*.jpg")))
     if not kareler: return []
     secilen, onceki = [], None
     for f in kareler:
         b = os.path.getsize(f)
-        if onceki is None or abs(b - onceki) / max(onceki, 1) > 0.12:
+        if onceki is None or abs(b - onceki) / max(onceki, 1) > esik:
             secilen.append(f)
         onceki = b
     if len(secilen) > en_fazla:
@@ -599,7 +599,8 @@ def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
     hedef = os.path.join(os.path.dirname(os.path.abspath(yol.rstrip("/\\"))), ad + "_not")
     os.makedirs(os.path.join(hedef, "kareler"), exist_ok=True)
     kare_satir, resimler = [], []
-    for kare in kare_sec(klasor):
+    # Claude Code / Codex kareleri kendisi okur ve abonelikten düşer: daha çok kare, daha hassas değişim eşiği
+    for kare in (kare_sec(klasor, 40, 0.08) if saglayici.endswith("_cli") else kare_sec(klasor)):
         kopya = kucult(kare, os.path.join(hedef, "kareler", os.path.basename(kare)))
         resimler.append(kopya)
         kare_satir.append((os.path.basename(kare)[:-4].replace("-", ":"), os.path.basename(kopya), ""))
