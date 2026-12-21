@@ -147,6 +147,16 @@ Aynı kayıtla ölçüldü: 1,5 saatlik Türkçe teknik toplantı, ~100 bin kara
 | `gemma3-4b` | bu bilgisayar | ~9 bin karakterlik 11 parça / 128K token | ~18 dk | **2,5** | Ekran karelerini kabaca okuyor; notun yalnızca ilk bölümleri dolu, listelerde tekrar döngüsü. |
 | `qwen2.5-3b` | bu bilgisayar | ~9 bin karakterlik 11 parça / 32K token | ~9 dk | **1** | Kullanılamaz: transkripti tekrar ediyor, özet yok. |
 
+Aynı kayıt şirket Windows dizüstüsünde (yalnızca CPU, GPU yok, taşınabilir paket) de çalıştırıldı:
+
+| Model | Süre | Not uzunluğu |
+|---|---|---|
+| Claude Code `opus` | ~2 dk | ~20 bin karakter |
+| `gemma3-4b` (llama.cpp, CPU) | ~58 dk | ~2,8 bin karakter |
+| `qwen2.5-7b` (llama.cpp, CPU) | ~57 dk | ~3,2 bin karakter |
+
+GPU'suz Windows'ta yerel modeller bir saate yakın sürüyor ve Claude'un notunun yedide biri kadar kısa bir taslak çıkarıyor; bu bilgisayarlarda da Claude Code önerilir.
+
 Süreler model indirme süresi hariçtir. `gemma3-12b` ve `qwen2.5-14b` 8 GB belleğe sığmadığı için ölçülmedi; 16 GB+ bellekte yerel sonucun belirgin iyileşmesi beklenir.
 
 Yerel modeller küçük bağlamla (bellek sınırı yüzünden) parça parça çalışır; parçalar arası bağlantıyı kaçırır ve kimin ne dediğini karıştırır. Önerilen kullanım:
