@@ -86,24 +86,56 @@ def model_hazir_mi(ad):
     return os.path.isfile(os.path.join(llm_klasoru(), m[1][1]))
 
 
+def _indir(url, yol, ad, durum):
+    """Dosyayı doğrudan indirir (çevrimdışı ayarından etkilenmez), yarıda kalırsa kaldığı yerden sürer, yüzde bildirir."""
+    import urllib.request, ssl
+    try:
+        import truststore; bag = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # şirket ağlarındaki sistem sertifikaları
+    except Exception:
+        try:
+            import certifi; bag = ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            bag = ssl.create_default_context()
+    gecici = yol + ".part"
+    var = os.path.getsize(gecici) if os.path.exists(gecici) else 0
+    ist = urllib.request.Request(url, headers={"User-Agent": "toplanti-kayit", **({"Range": f"bytes={var}-"} if var else {})})
+    with urllib.request.urlopen(ist, context=bag, timeout=60) as r:
+        if var and r.status != 206: var = 0
+        toplam = var + int(r.headers.get("Content-Length") or 0)
+        with open(gecici, "ab" if var else "wb") as f:
+            n, son = var, -1
+            while True:
+                b = r.read(1 << 20)
+                if not b: break
+                f.write(b); n += len(b)
+                y = int(100 * n / toplam) if toplam else 0
+                if y != son:
+                    son = y
+                    try: durum(f"'{ad}' modeli indiriliyor: {n / 2**30:.2f} / {toplam / 2**30:.2f} GB (yalnızca ilk seferde)", y)
+                    except TypeError: durum(f"'{ad}' indiriliyor %{y}")
+    if toplam and os.path.getsize(gecici) < toplam:
+        raise RuntimeError("indirme yarıda kaldı, tekrar dene (kaldığı yerden sürer)")
+    os.replace(gecici, yol)
+
+
 def model_indir(ad, durum=yazdir):
     """Model yoksa indirir; yerel yolunu döndürür."""
     m = LLM_MODELLER[ad]
-    hf = paket("huggingface_hub", "huggingface_hub")
     if not model_hazir_mi(ad):
         durum(f"'{ad}' modeli indiriliyor (~{m[2]} GB, yalnızca ilk seferde)…")
         os.environ.pop("HF_HUB_OFFLINE", None)
     try:
         if MLX:
+            hf = paket("huggingface_hub", "huggingface_hub")
             return hf.snapshot_download(m[0], local_files_only=model_hazir_mi(ad))
         os.makedirs(llm_klasoru(), exist_ok=True)
         yol = os.path.join(llm_klasoru(), m[1][1])
         if not os.path.isfile(yol):
-            hf.hf_hub_download(m[1][0], m[1][1], local_dir=llm_klasoru())
+            _indir(f"https://huggingface.co/{m[1][0]}/resolve/main/{m[1][1]}", yol, ad, durum)
         return yol
     except Exception as e:
         hedef = "~/.cache/huggingface" if MLX else llm_klasoru()
-        raise RuntimeError(f"'{ad}' modeli indirilemedi ({e!r}). İnternet yoksa modeli başka bir bilgisayardan şuraya kopyala: {hedef}") from e
+        raise RuntimeError(f"'{ad}' modeli indirilemedi ({e!r}). İnternet ya da huggingface.co erişimi yoksa model dosyasını ({m[1][1]}) başka bir bilgisayardan şuraya kopyala: {hedef}") from e
 
 
 # ---------- yerleşik model ----------
