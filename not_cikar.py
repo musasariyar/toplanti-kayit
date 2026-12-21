@@ -374,7 +374,7 @@ def video_ac(yol, durum=yazdir):
                     os.path.join(klasor, ad + "-diger.wav")], check=True)
     durum("Videodan ekran kareleri çıkarılıyor…", 3)
     gec = os.path.join(kok, "_kare"); os.makedirs(gec)
-    subprocess.run([ki.FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-i", yol, "-vf",
+    subprocess.run([ki.FFMPEG, "-nostdin", "-loglevel", "error", "-y", "-skip_frame", "nokey", "-i", yol, "-vf",
                     f"fps=1/{VIDEO_KARE_SN},scale='min(2400,iw)':-2", "-q:v", "3", os.path.join(gec, "%05d.jpg")], check=False)
     for f in sorted(glob.glob(os.path.join(gec, "*.jpg"))):
         t = bas + datetime.timedelta(seconds=(int(os.path.basename(f)[:5]) - 1) * VIDEO_KARE_SN)
