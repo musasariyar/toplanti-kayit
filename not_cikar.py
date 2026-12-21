@@ -448,6 +448,10 @@ def transkript(klasor, ad, whisper_model, durum):
              and open(f, encoding="utf-8", errors="ignore").read().strip()]  # boş transkript hazır sayılmaz
     if hazir:
         return open(hazir[0], encoding="utf-8").read()
+    for f in glob.glob(os.path.join(klasor, "*.txt")):  # boş eski transkript: Whisper'dan önce kaldır (üzerine yazılamayabilir)
+        if not os.path.basename(f).startswith("kayit_") and os.path.getsize(f) == 0:
+            try: os.remove(f)
+            except OSError: pass
     log = {}
     if os.path.exists(os.path.join(klasor, "kayit_log.json")):
         log = json.load(open(os.path.join(klasor, "kayit_log.json"), encoding="utf-8"))
@@ -469,8 +473,12 @@ def transkript(klasor, ad, whisper_model, durum):
         raise RuntimeError("Kayıtta konuşma bulunamadı (ses kanalları sessiz)." if sesler else "Zip'te transkript ya da ses dosyası bulunamadı.")
     tum.sort()
     metin = "".join(f"[{(bas + datetime.timedelta(seconds=a)):%H:%M:%S}] {e}: {t}\n" for a, e, t in tum)
-    with open(os.path.join(klasor, ad + ".txt"), "w", encoding="utf-8") as f:
-        f.write(metin)
+    for hedef in (os.path.join(klasor, ad + ".txt"), os.path.join(klasor, ad + "-whisper.txt"),
+                  os.path.join(tempfile.gettempdir(), ad + "-whisper.txt")):  # eski dosya kilitli/izinsizse başka ada yaz
+        try:
+            with open(hedef, "w", encoding="utf-8") as f: f.write(metin)
+            break
+        except OSError: continue
     return metin
 
 
