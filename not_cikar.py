@@ -638,7 +638,7 @@ def _yaz(yol, klasor, ad, icerik, ara, kare_satir, kaynak_adi, hedef):
     if ara:
         with open(os.path.join(hedef, ad + "-bolum-notlari.md"), "w", encoding="utf-8") as f: f.write(ara + "\n")
     tx = [f for f in glob.glob(os.path.join(klasor, "*.txt")) if not os.path.basename(f).startswith("kayit_")]
-    if tx: shutil.copy(tx[0], os.path.join(hedef, ad + "-transkript.txt"))
+    if tx: shutil.copy(max(tx, key=os.path.getsize), os.path.join(hedef, ad + "-transkript.txt"))  # boş eski .txt değil, dökülen
     word = md_docx(icerik, os.path.join(hedef, ad + ".docx"), hedef)
     meta = {"ad": ad}  # yerleştirme betikleri için: konu ve saat aralığı
     try:
