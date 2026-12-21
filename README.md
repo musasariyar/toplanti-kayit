@@ -124,8 +124,9 @@ python not_cikar.py --liste
 - Yerel modeller özet çıkarmada idare eder ama isim ve terim düzeltmede, kimin ne dediğini anlamada büyük çevrimiçi modellerin gerisinde kalır. `terimler.txt` burada da ipucu olarak kullanılır.
 
 ### Çevrimiçi servisler
-- **Claude:** `ANTHROPIC_API_KEY` ortam değişkeni, `ant auth login` ile açılmış oturum ya da arayüze girilen anahtar. Varsayılan model `claude-opus-5-5`.
-- **ChatGPT:** `OPENAI_API_KEY` ya da arayüze girilen anahtar. Model adı arayüzden değiştirilebilir.
+- **Claude:** `ANTHROPIC_API_KEY` ortam değişkeni, `ant auth login` ile açılmış oturum ya da arayüze girilen anahtar. Modeller: `claude-opus-5-5` (varsayılan), `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2`.
+- **ChatGPT:** `OPENAI_API_KEY` ya da arayüze girilen anahtar. Modeller: `gpt-5` (varsayılan), `gpt-5-mini`, `gpt-4.1`.
+- Listede olmayan bir model adı da arayüze elle yazılabilir.
 - Arayüze girilen anahtar yalnızca bu bilgisayardaki `ayarlar.json` dosyasına yazılır (repoya girmez).
 - Gizli bilgi içeren toplantıları dışarıdaki bir servise göndermeden önce kurumunun kurallarını kontrol et; emin değilsen **Bu bilgisayar** seçeneğini kullan.
 

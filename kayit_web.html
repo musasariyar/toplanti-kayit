@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><title>Toplantı Kaydı</title>
 <style>
- body{font-family:-apple-system,Segoe UI,sans-serif;max-width:520px;margin:30px auto;padding:0 16px;color:#222}
+ body{font-family:-apple-system,Segoe UI,sans-serif;max-width:620px;margin:30px auto;padding:0 16px;color:#222}
  h1{font-size:20px} label{display:block;margin:12px 0 4px;font-weight:600;font-size:14px}
  select,input[type=text]{width:100%;padding:7px;font-size:14px;box-sizing:border-box}
  .r label{font-weight:400;display:flex;gap:6px;margin:4px 0}
@@ -12,8 +12,17 @@
  .m{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px} .m span{width:80px}
  .bar{flex:1;height:14px;background:#e5e5e5;border-radius:7px;overflow:hidden}
  .bar div{height:100%;width:0;background:linear-gradient(90deg,#2e7d32 0 70%,#f9a825 70% 90%,#c62828 90%);background-size:var(--w) 100%;transition:width .08s}
+ .sek{display:flex;gap:6px;margin:0 0 14px;border-bottom:1px solid #ddd}
+ .sek button{flex:0 0 auto;padding:8px 16px;font-size:15px;color:#444;background:none;border-radius:6px 6px 0 0;border-bottom:3px solid transparent}
+ .sek button.ac{color:#111;border-bottom-color:#c62828;font-weight:600}
+ .ilr{height:6px;background:#e5e5e5;border-radius:3px;overflow:hidden;margin-top:3px}.ilr div{height:100%;background:#2a6fdb;transition:width .4s}
+ #zipler td{padding:4px;border-top:1px solid #eee;vertical-align:middle} #zipler .k{font-size:11px;padding:3px 8px;flex:none;border-radius:5px}
+ .rozet{font-size:10px;padding:1px 5px;border-radius:4px;background:#eee;color:#555;margin-right:3px;white-space:nowrap}
+ .rozet.v{background:#e3f1e5;color:#1a6a2e}
 </style></head><body>
 <h1>Toplantı Kaydı</h1>
+<div class="sek"><button id="sk_kayit" class="ac" onclick="sekme('kayit')">● Kayıt</button><button id="sk_not" onclick="sekme('not')">📝 Notlar</button></div>
+<div id="tab_kayit">
 <label>Mikrofon (ben)</label><select id="mik"></select>
 <label id="hopL">Sistem sesi / hoparlör</label><select id="hop"></select>
 <label>Ekran görüntüsü</label>
@@ -33,17 +42,15 @@
 </div>
 <label>Model (yazıya döküm burada yapılırsa)</label><select id="model"></select>
 <label>Zip klasörü</label><input type="text" id="cikti">
+<div class="r" style="margin-top:8px"><label><input type="checkbox" id="otonot"> Kayıt bitince notu da çıkar (Notlar sekmesindeki seçimle)</label></div>
 </div>
 <div id="kuyrukAyar"><label>Kuyruk klasörü</label><input type="text" id="kuyruk"></div>
 <div class="b"><button id="bas">● Başlat</button><button id="dur" disabled>■ Durdur</button></div>
 <div class="m"><span>Ben</span><div class="bar"><div id="sv_ben"></div></div></div>
 <div class="m"><span>Diğerleri</span><div class="bar"><div id="sv_diger"></div></div></div>
 <div id="durum">Cihazlar yükleniyor…</div>
-<div id="islerKutu" style="display:none;margin-top:12px"><label>İşler</label>
-<table id="isler" style="width:100%;font-size:12px;border-collapse:collapse"></table>
-<div style="font-size:11px;opacity:.7;margin-top:4px">Ayrıntılı günlük: zip klasöründeki <b>kayit_gunlugu.txt</b></div></div>
-<details id="notKutu" style="margin-top:22px"><summary style="font-weight:600;cursor:pointer">Kayıttan not çıkar</summary>
-<label>Kayıt zip'i</label><input type="text" id="nzip" list="nzipler" placeholder="zip dosyasının yolu"><datalist id="nzipler"></datalist>
+</div>
+<div id="tab_not" style="display:none">
 <label>Notu kim çıkarsın?</label>
 <select id="nservis">
  <option value="yerel">Bu bilgisayar (yerleşik model, internete çıkmaz)</option>
@@ -57,9 +64,16 @@
 <div id="nanahK"><label>API anahtarı</label><input type="password" id="nanah" placeholder="kayıtlıysa boş bırak" style="width:100%;padding:7px;box-sizing:border-box">
 <div style="font-size:12px;color:#a35d00;margin-top:4px">⚠ Çevrimiçi seçenekte transkript ve ekran kareleri bu servise gönderilir. Gizli toplantılarda kurumunun kurallarına uy.</div></div>
 <div class="r" id="nkareK"><label><input type="checkbox" id="nkare"> Ekran karelerini de oku (görüntü okuyabilen modellerde)</label></div>
-<div class="b"><button id="nbas" style="background:#2a6fdb">Not çıkar</button></div>
+<label style="display:flex;justify-content:space-between;align-items:end;margin-top:18px">Kayıtlar <span style="font-weight:400;font-size:12px"><a href="#" onclick="zipYukle();return false">yenile</a></span></label>
+<table id="zipler" style="width:100%;font-size:13px;border-collapse:collapse"></table>
+<div class="b"><button id="nbas" style="background:#2a6fdb">Seçilenlerden not çıkar</button></div>
+<label>Ya da başka bir zip</label><input type="text" id="nzip" placeholder="zip dosyasının tam yolu (boş bırakılabilir)">
 <div style="font-size:12px;opacity:.75">Not, zip'in yanındaki <b>&lt;ad&gt;_not</b> klasörüne yazılır (.md, .docx, kareler). Yerleşik model ilk kullanımda bir kez iner.</div>
-</details>
+</div>
+<div id="islerKutu" style="display:none;margin-top:12px"><label>İşler</label>
+<table id="isler" style="width:100%;font-size:12px;border-collapse:collapse"></table>
+<div style="font-size:11px;opacity:.7;margin-top:4px">Ayrıntılı günlük: zip klasöründeki <b>kayit_gunlugu.txt</b></div></div>
+
 <script>
 const $=id=>document.getElementById(id);
 function doldur(s,l,v){s.innerHTML="";for(const x of l){const o=document.createElement("option");o.textContent=x;s.appendChild(o)}s.value=v}
@@ -67,7 +81,7 @@ async function post(p,b){const r=await fetch(p,{method:"POST",headers:{"Content-
 fetch("/cihazlar").then(r=>r.json()).then(c=>{
  doldur($("mik"),c.mik,c.sec.mik);doldur($("hop"),c.hop,c.sec.hop);doldur($("ekr"),c.ekr,c.sec.ekr);
  $("kuyruk").value=c.sec.kuyruk;$("cikti").value=c.sec.cikti;$("aralik").value=c.sec.aralik;
- doldur($("model"),c.modeller,c.sec.model);
+ doldur($("model"),c.modeller,c.sec.model);$("otonot").checked=!!c.sec.otomatik_not;
  if(c.win){for(const e of document.querySelectorAll(".mac"))e.remove();if(c.sec.sonra!="zip")c.sec.sonra="zip"}
  (document.querySelector(`input[name=sonra][value=${c.sec.sonra}]`)||{}).checked=true;
  (document.querySelector(`input[name=dokum][value=${c.sec.dokum}]`)||{}).checked=true;goster();
@@ -75,20 +89,21 @@ fetch("/cihazlar").then(r=>r.json()).then(c=>{
 });
 $("bas").onclick=async()=>{const r=await post("/baslat",{mik:$("mik").value,hop:$("hop").value,ekr:$("ekr").value,
  kuyruk:$("kuyruk").value,sonra:document.querySelector("input[name=sonra]:checked").value,
- dokum:document.querySelector("input[name=dokum]:checked").value,model:$("model").value,aralik:+$("aralik").value,cikti:$("cikti").value});if(r.hata)alert(r.hata);guncelle()};
+ dokum:document.querySelector("input[name=dokum]:checked").value,model:$("model").value,aralik:+$("aralik").value,cikti:$("cikti").value,otomatik_not:$("otonot").checked});if(r.hata)alert(r.hata);guncelle()};
 function goster(){const z=document.querySelector("input[name=sonra]:checked").value=="zip";
  $("zipAyar").style.display=z?"":"none";$("kuyrukAyar").style.display=z?"none":""}
 for(const r of document.querySelectorAll("input[name=sonra]"))r.onchange=goster;
 $("dur").onclick=async()=>{await post("/durdur");guncelle()};
 async function guncelle(){try{const d=await (await fetch("/durum")).json();$("durum").textContent=d.mesaj;
  $("bas").disabled=d.kayit||d.mesgul;$("dur").disabled=!d.kayit;
- for(const i of document.querySelectorAll("select,input"))if(!i.closest("#notKutu"))i.disabled=d.kayit||d.mesgul}catch(e){$("durum").textContent="Sunucu kapalı."}}
+ for(const i of document.querySelectorAll("select,input"))if(i.closest("#tab_kayit"))i.disabled=d.kayit||d.mesgul}catch(e){$("durum").textContent="Sunucu kapalı."}}
 setInterval(guncelle,1000);
 const RENK={"sırada":"#888","dökülüyor":"#2a6fdb","not çıkarılıyor":"#7b3fb5","bitti":"#1a8a3a","hata":"#c62828"};
-async function isler(){try{const l=await (await fetch("/isler")).json();$("islerKutu").style.display=l.length?"":"none";
+let SONB=-1;
+async function isler(){try{const l=await (await fetch("/isler")).json();const nb=l.filter(i=>i.durum=="bitti").length;if(nb!=SONB){if(SONB>=0&&$("tab_not").style.display!="none")zipYukle();SONB=nb}$("islerKutu").style.display=l.length?"":"none";
  $("isler").innerHTML=l.map(i=>`<tr style="border-top:1px solid #ddd"><td style="padding:3px 4px;white-space:nowrap">${i.ad}</td>
  <td style="color:${RENK[i.durum]||"#000"};font-weight:600;padding:3px 4px">${i.durum}</td>
- <td style="padding:3px 4px">${(i.mesaj||"").replace(/</g,"&lt;")}</td>
+ <td style="padding:3px 4px">${(i.mesaj||"").replace(/</g,"&lt;")}${i.yuzde!=null?`<div style="display:flex;gap:6px;align-items:center"><div class="ilr" style="flex:1"><div style="width:${i.yuzde}%"></div></div><b>%${i.yuzde}</b></div>`:""}${i.klasor?` <a href="#" onclick="ac('${i.klasor.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}');return false">klasörü aç</a>`:""}</td>
  <td style="padding:3px 4px;white-space:nowrap">${(i.dokum=="burada"&&(i.durum=="sırada"||i.durum=="dökülüyor"))?`<button style="font-size:11px;padding:2px 6px" onclick="mace('${i.ad}')">Sonra Mac'te</button>`:""}</td></tr>`).join("")}catch(e){}}
 async function mace(ad){if(!confirm(ad+" kaydının yazıya dökümü durdurulsun mu? Ses ve kareler zip'lenir, döküm Mac'te yapılır."))return;await post("/dokum_iptal",{ad});isler()}
 setInterval(isler,2000);
@@ -97,19 +112,31 @@ function liste(id,l){$(id).innerHTML=l.map(x=>`<option value="${String(x).replac
 function servisGoster(c){const v=$("nservis").value;$("nurlK").style.display=v=="sunucu"?"":"none";
  $("nanahK").style.display=(v=="claude"||v=="openai")?"":"none";$("nkareK").style.display=(v=="claude"||v=="openai")?"none":"";
  if(c&&c.anahtar_var!==undefined)$("nanah").placeholder=c.anahtar_var?"kayıtlı (değiştirmek için yaz)":(v=="claude"?"boş: ANTHROPIC_API_KEY / ant auth login":"anahtarı yapıştır")}
-function modelBilgi(){const m=NM.find(x=>x.ad==$("nmodel").value);$("nmodelB").textContent=m?(m.aciklama+(m.hazir?" · indirildi":" · ilk kullanımda iner")):""}
+function modelBilgi(){const m=NM.find(x=>x.ad==$("nmodel").value),c=["claude","openai"].includes($("nservis").value);$("nmodelB").textContent=m?(m.aciklama+(c?"":(m.hazir?" · indirildi":" · ilk kullanımda iner"))):(c?"listede yoksa model adını kendin yazabilirsin":"")}
 async function llmYukle(servis){const c=await post("/llm",{servis,url:servis===undefined?undefined:($("nservis").value=="sunucu"?$("nurl").value:"")});
  $("nservis").value=c.servis=="yerel"&&c.url?"sunucu":c.servis;$("nurl").value=c.url||"";$("nmodel").value=c.model;$("nkare").checked=c.kareleri_oku;
- NM=c.modeller;liste("nmodeller",NM.map(x=>x.ad));liste("nzipler",c.zipler);if(!$("nzip").value&&c.zipler.length)$("nzip").value=c.zipler[0];
- servisGoster(c);modelBilgi();if($("nservis").value=="sunucu"&&!NM.length)$("nmodelB").textContent="⚠ Sunucuya ulaşılamadı."}
-$("notKutu").ontoggle=()=>{if($("notKutu").open)llmYukle()};
+ NM=c.modeller;liste("nmodeller",NM.map(x=>x.ad)); servisGoster(c);modelBilgi();if($("nservis").value=="sunucu"&&!NM.length)$("nmodelB").textContent="⚠ Sunucuya ulaşılamadı."}
 $("nservis").onchange=()=>{const v=$("nservis").value;if(v=="sunucu"&&!$("nurl").value)$("nurl").value="http://127.0.0.1:11434";
  if(v=="yerel")$("nurl").value="";llmYukle(v=="sunucu"?"yerel":v)};
 $("nurl").onchange=()=>llmYukle("yerel");$("nmodel").oninput=modelBilgi;
-$("nbas").onclick=async()=>{const v=$("nservis").value;
- const r=await post("/not_cikar",{zip:$("nzip").value,servis:v=="sunucu"?"yerel":v,llm_url:v=="sunucu"?$("nurl").value:"",
-  llm_model:$("nmodel").value,anahtar:$("nanah").value,kareleri_oku:$("nkare").checked});
- $("nanah").value="";if(r.hata)alert(r.hata);else{$("islerKutu").style.display="";isler()}};
+async function notBaslat(yollar){const v=$("nservis").value;let hata=[];
+ for(const z of yollar){const r=await post("/not_cikar",{zip:z,servis:v=="sunucu"?"yerel":v,llm_url:v=="sunucu"?$("nurl").value:"",
+  llm_model:$("nmodel").value,anahtar:$("nanah").value,kareleri_oku:$("nkare").checked});if(r.hata)hata.push(r.hata)}
+ $("nanah").value="";if(hata.length)alert(hata.join("\n"));$("islerKutu").style.display="";isler();llmYukle()}
+$("nbas").onclick=()=>{const l=[...document.querySelectorAll(".zsec:checked")].map(x=>x.value);
+ if($("nzip").value.trim())l.push($("nzip").value.trim());if(!l.length)return alert("Listeden en az bir kayıt seç.");notBaslat(l)};
+function ac(y){post("/ac",{yol:y}).then(r=>{if(r.hata)alert(r.hata)})}
+const esc=x=>String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const ZY=y=>JSON.stringify(y).replace(/"/g,"&quot;");
+async function zipYukle(){const l=await (await fetch("/zipler")).json();
+ $("zipler").innerHTML=l.length?l.map(z=>`<tr><td style="width:20px"><input type="checkbox" class="zsec" value="${esc(z.yol)}"></td>
+ <td><b>${esc(z.ad)}</b><br><span style="font-size:11px;opacity:.75">${z.sure_dk!=null?z.sure_dk+" dk · ":""}${z.mb} MB · ${z.kare} kare</span></td>
+ <td><span class="rozet ${z.transkript?"v":""}">${z.transkript?"transkript var":"transkript yok"}</span><span class="rozet ${z.not?"v":""}">${z.not?"not var":"not yok"}</span></td>
+ <td style="white-space:nowrap;text-align:right">${z.not?`<button class="k" style="background:#1a8a3a" onclick='ac(${ZY(z.yol.replace(/\.zip$/i,"_not"))})'>Notu aç</button> `:""}<button class="k" style="background:#2a6fdb" onclick='notBaslat([${ZY(z.yol)}])'>${z.not?"Yeniden":"Not çıkar"}</button></td></tr>`).join("")
+ :`<tr><td style="opacity:.7">Zip klasöründe kayıt yok.</td></tr>`}
+function sekme(t){for(const x of ["kayit","not"]){$("tab_"+x).style.display=x==t?"":"none";$("sk_"+x).classList.toggle("ac",x==t)}
+ if(t=="not"){llmYukle();zipYukle()}location.hash=t}
+if(location.hash=="#not")sekme("not");
 // dB ölçeği: -60 dB = boş, 0 dB = dolu
 async function seviyeler(){try{const s=await (await fetch("/seviye")).json();for(const k of ["ben","diger"]){const e=$("sv_"+k),v=s[k]||0;
  const p=v>0?Math.max(0,Math.min(100,(20*Math.log10(v)+60)/60*100)):0;e.style.width=p+"%";e.style.setProperty("--w",(p?10000/p:100)+"%")}}catch(e){}

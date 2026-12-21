@@ -39,6 +39,11 @@ PARCA_KARAKTER = 9000      # bir parçaya giren transkript (~3.000 token)
 BAGLAM = 12288             # bağlam uzunluğu (token)
 CEVAP = 2048               # bir cevabın en fazla uzunluğu (token)
 KARE_SAYISI = 8            # nota konacak en fazla ekran karesi
+DOKUM_PAYI = 30            # transkript yoksa ilerlemenin yazıya dökmeye ayrılan yüzdesi
+
+
+def yazdir(m, yuzde=None):
+    print(f"[%{yuzde:3d}] {m}" if yuzde is not None else m, flush=True)
 
 
 def bellek_gb():
@@ -81,7 +86,7 @@ def model_hazir_mi(ad):
     return os.path.isfile(os.path.join(llm_klasoru(), m[1][1]))
 
 
-def model_indir(ad, durum=print):
+def model_indir(ad, durum=yazdir):
     """Model yoksa indirir; yerel yolunu döndürür."""
     m = LLM_MODELLER[ad]
     hf = paket("huggingface_hub", "huggingface_hub")
@@ -186,10 +191,10 @@ def modeller(url=VARS_URL):
         return []
 
 
-def sor(url, model, sistem, metin, resim=None, durum=print):
+def sor(url, model, sistem, metin, resim=None, durum=None):
     """Tek soru-cevap. url boşsa yerleşik model. resim: jpg yolu (görüntü okuyabilen modeller için)."""
     if not url:
-        return _yerel(model, sistem, metin, resim, durum)
+        return _yerel(model, sistem, metin, resim, durum or yazdir)
     if sunucu_turu(url) == "ollama":
         k = {"role": "user", "content": metin}
         if resim: k["images"] = [base64.b64encode(open(resim, "rb").read()).decode()]
@@ -209,9 +214,17 @@ def sor(url, model, sistem, metin, resim=None, durum=print):
 # Transkript ve seçilen kareler tek istekte gönderilir (bu modellerin bağlamı tüm toplantıya yeter).
 # Anahtar: ayarlar.json'daki 'anahtar_claude' / 'anahtar_openai' ya da ANTHROPIC_API_KEY / OPENAI_API_KEY.
 CEVRIMICI = {
-    "claude": {"ad": "Claude (Anthropic)", "model": "claude-opus-5-5", "ortam": "ANTHROPIC_API_KEY"},
-    "openai": {"ad": "ChatGPT (OpenAI)", "model": "gpt-5", "ortam": "OPENAI_API_KEY"},
+    "claude": {"ad": "Claude (Anthropic)", "model": "claude-opus-5-5", "ortam": "ANTHROPIC_API_KEY", "modeller": [
+        ("claude-opus-5-5", "önerilen: en iyi denge"),
+        ("claude-sonnet-5-5", "daha ucuz, hızlı"),
+        ("claude-haiku-5-5", "en ucuz, en hızlı"),
+        ("claude-fable-5-2", "en yetenekli, en pahalı")]},
+    "openai": {"ad": "ChatGPT (OpenAI)", "model": "gpt-5", "ortam": "OPENAI_API_KEY", "modeller": [
+        ("gpt-5", "önerilen"),
+        ("gpt-5-mini", "daha ucuz, hızlı"),
+        ("gpt-4.1", "eski nesil")]},
 }
+YEDEKLI = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2")  # reddedilirse sunucu tarafında yedek modele geçebilenler
 
 TEK_ISTEM = """Aşağıda bir toplantının otomatik yazıya dökülmüş transkriptinin tamamı{kare_notu} var.
 Satırlar "[saat] Konuşan: metin" biçiminde olabilir; "Ben" kaydı alan kişi, "Diğerleri" toplantıdaki diğer kişiler.
@@ -255,9 +268,9 @@ def sor_cevrimici(saglayici, model, anahtar, sistem, metin, resimler=()):
         istemci = anthropic.Anthropic(api_key=anahtar) if anahtar else anthropic.Anthropic()
         icerik = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _b64(r)}} for r in resimler]
         icerik.append({"type": "text", "text": metin})
+        ek = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if model in YEDEKLI else {}
         y = istemci.beta.messages.create(model=model, max_tokens=16000, system=sistem,
-                                         betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-                                         messages=[{"role": "user", "content": icerik}])
+                                         messages=[{"role": "user", "content": icerik}], **ek)
         if y.stop_reason == "refusal":
             raise RuntimeError("Model isteği reddetti.")
         return "".join(b.text for b in y.content if b.type == "text").strip()
@@ -300,10 +313,13 @@ def transkript(klasor, ad, whisper_model, durum):
     except Exception:
         bas = datetime.datetime.strptime(ad[:19], "%Y-%m-%d %H-%M-%S") if re.match(r"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d", ad) else datetime.datetime(2000, 1, 1)
     tum = []
-    for ses in sorted(glob.glob(os.path.join(klasor, "*.wav"))):
+    sesler = sorted(glob.glob(os.path.join(klasor, "*.wav")))
+    for n, ses in enumerate(sesler):
         etiket = "Ben" if ses.endswith("-ben.wav") else "Diğerleri"
-        durum(f"Yazıya dökülüyor: {etiket} ({whisper_model})… bu biraz sürebilir")
-        seg, _ = ki.dok(ses, whisper_model)
+        msj = f"Yazıya dökülüyor: {etiket} ({whisper_model})"
+        durum(msj, int(DOKUM_PAYI * n / len(sesler)))
+        seg, _ = ki.dok(ses, whisper_model, None,
+                        lambda o, n=n, msj=msj: durum(msj, int(DOKUM_PAYI * (n + o) / len(sesler))))
         kayma = log.get("dosyalar", {}).get("ben" if etiket == "Ben" else "diger", {}).get("baslama_gecikmesi_sn", 0)
         tum += [(a + kayma, etiket, t) for a, _, t in seg]
     if not tum:
@@ -498,7 +514,7 @@ def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
     anahtar = anahtar or os.environ.get(bilgi["ortam"])
     if not anahtar and saglayici == "openai":
         raise RuntimeError(f"{bilgi['ad']} için API anahtarı gerekli (arayüzden gir ya da {bilgi['ortam']} ortam değişkeni).")
-    durum("Zip açılıyor…")
+    durum("Zip açılıyor…", 0)
     klasor, ad = ac(yol)
     metin = "\n".join(temizle(transkript(klasor, ad, whisper_model or next(iter(ki.MODELLER)), durum)))
     hedef = os.path.join(os.path.dirname(os.path.abspath(yol.rstrip("/\\"))), ad + "_not")
@@ -512,7 +528,7 @@ def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
     terim = f"\nDoğru yazılışı bilinen terimler: {terim}" if terim else ""
     kare_notu = (" ve toplantı sırasında ekranda paylaşılan görüntülerden seçilmiş kareler (sırasıyla saatleri: "
                  + ", ".join(s for s, _, _ in kare_satir) + ")") if resimler else ""
-    durum(f"Not çıkarılıyor: {bilgi['ad']} ({model}), transkript ve {len(resimler)} ekran karesi gönderiliyor…")
+    durum(f"Not çıkarılıyor: {bilgi['ad']} ({model}), transkript ve {len(resimler)} ekran karesi gönderildi, cevap bekleniyor…", 40)
     icerik = sor_cevrimici(saglayici, model, anahtar, SISTEM, TEK_ISTEM.format(kare_notu=kare_notu, terim=terim, metin=metin), resimler)
     icerik = re.sub(r"^```(?:markdown)?\s*|\s*```$", "", icerik.strip())
     icerik = _son_ek(icerik, kare_satir, model, bilgi["ad"] + " servisinde", yol)
@@ -521,7 +537,11 @@ def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
     return md, f"Not hazır: {hedef} ({bilgi['ad']}, {len(resimler)} kare, {sure} dk)" + ("" if word else " · Word için: pip install python-docx")
 
 
-def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None, durum=print,
+def transkript_var(klasor):
+    return any(not os.path.basename(f).startswith("kayit_") for f in glob.glob(os.path.join(klasor, "*.txt")))
+
+
+def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None, durum=yazdir,
           saglayici="yerel", anahtar=None):
     """Notu üretir; (md yolu, mesaj) döndürür.
     saglayici: 'yerel' (bu bilgisayardaki model; url doluysa o sunucu) | 'claude' | 'openai' (çevrimiçi, API anahtarı gerekir)."""
@@ -534,8 +554,9 @@ def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None,
     if not url and model not in LLM_MODELLER:
         raise RuntimeError(f"Bilinmeyen model: {model}. Seçenekler: {', '.join(LLM_MODELLER)}")
     gorsel = model if kareleri_oku and (url or (LLM_MODELLER[model][3] and MLX)) else None
-    durum("Zip açılıyor…")
+    durum("Zip açılıyor…", 0)
     klasor, ad = ac(yol)
+    taban = 0 if transkript_var(klasor) else DOKUM_PAYI
     metin = transkript(klasor, ad, whisper_model or next(iter(ki.MODELLER)), durum)
     satirlar = temizle(metin)
     parcalar = parcala(satirlar)
@@ -544,7 +565,7 @@ def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None,
 
     notlar = []
     for i, p in enumerate(parcalar, 1):
-        durum(f"Not çıkarılıyor: bölüm {i}/{len(parcalar)} ({model})…")
+        durum(f"Not çıkarılıyor: bölüm {i}/{len(parcalar)} ({model})", taban + int((85 - taban) * (i - 1) / len(parcalar)))
         notlar.append(f"### Bölüm {i}\n" + sor(url, model, SISTEM, PARCA_ISTEM.format(i=i, n=len(parcalar), terim=terim, metin=p), durum=durum))
 
     hedef = os.path.join(os.path.dirname(os.path.abspath(yol.rstrip("/\\"))), ad + "_not")
@@ -554,14 +575,14 @@ def cikar(yol, model=None, url=VARS_URL, kareleri_oku=False, whisper_model=None,
         kopya = kucult(kare, os.path.join(hedef, "kareler", os.path.basename(kare)))
         aciklama = ""
         if gorsel:
-            durum(f"Ekran kareleri okunuyor: {j}/{len(secilen)} ({gorsel})…")
+            durum(f"Ekran kareleri okunuyor: {j}/{len(secilen)} ({gorsel})", 85 + int(7 * (j - 1) / len(secilen)))
             try: aciklama = sor(url, gorsel, SISTEM, KARE_ISTEM, kopya, durum)
             except Exception as e: aciklama = f"(okunamadı: {e})"
         kare_satir.append((os.path.basename(kare)[:-4].replace("-", ":"), os.path.basename(kopya), aciklama))
 
     kare_notu = ", ardından o sırada ekranda görünenlerin açıklamaları" if gorsel and kare_satir else ""
     kare_metin = ("\n\nEKRAN KARELERİ:\n" + "\n".join(f"- [{s}] {a}" for s, _, a in kare_satir)) if kare_notu else ""
-    durum(f"Bölüm notları birleştiriliyor ({model})…")
+    durum(f"Bölüm notları birleştiriliyor ({model})", 92)
     icerik = sor(url, model, SISTEM, BIRLESTIR_ISTEM.format(kare_notu=kare_notu, notlar="\n\n".join(notlar), kareler=kare_metin), durum=durum)
     icerik = re.sub(r"^```(?:markdown)?\s*|\s*```$", "", icerik.strip())
 

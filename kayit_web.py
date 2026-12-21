@@ -38,13 +38,17 @@ def _isci():
         gecici, bas, bit, ayar, kayit = ISLER.get()
         ad = f"{bas:%H:%M}"
         kayit.update(durum="dökülüyor"); gunluk(f"[{kayit['ad']}] yazıya dökme başladı")
-        def durum_(m):
+        def durum_(m, yuzde=None):
             kayit["mesaj"] = m
+            if yuzde is not None: kayit["yuzde"] = yuzde
             D["mesaj"] = f"[{ad} kaydı] {m}" + (f" (sırada {D['bekleyen'] - 1} kayıt daha)" if D["bekleyen"] > 1 else "")
         try:
-            _, m = ki.bitir(gecici, bas, bit, ayar, durum_)
+            hedef, m = ki.bitir(gecici, bas, bit, ayar, durum_)
             IPTALLER.pop(kayit["ad"], None)
-            kayit.update(durum="bitti" if not str(m).startswith(("Hata", "Ses kaydedilemedi")) else "hata", mesaj=m)
+            kayit.update(durum="bitti" if not str(m).startswith(("Hata", "Ses kaydedilemedi")) else "hata", mesaj=m, yuzde=None)
+            if hedef and ayar.get("otomatik_not"):
+                h = not_baslat(dict(not_ayari(), zip=hedef))
+                if h: gunluk(f"[{kayit['ad']}] otomatik not başlatılamadı: {h}")
         except Exception as e:
             import traceback
             m = f"Hata: {e!r} (geçici dosyalar: {gecici})"
@@ -64,14 +68,16 @@ def _not_isci():
     while True:
         a, kayit = NOTLAR.get()
         kayit["durum"] = "not çıkarılıyor"; gunluk(f"[{kayit['ad']}] not çıkarma başladı ({a['servis']}, {a['llm_model']})")
-        def durum_(m): kayit["mesaj"] = m
+        def durum_(m, yuzde=None):
+            kayit["mesaj"] = m
+            if yuzde is not None: kayit["yuzde"] = yuzde
         try:
             _, m = nc.cikar(a["zip"], a["llm_model"], a.get("llm_url", ""), bool(a.get("kareleri_oku")), a.get("model"), durum_,
                             saglayici=a["servis"], anahtar=a.get("anahtar"))
-            kayit.update(durum="bitti", mesaj=m)
+            kayit.update(durum="bitti", mesaj=m, yuzde=None, klasor=os.path.join(os.path.dirname(a["zip"]), os.path.basename(a["zip"])[:-4] + "_not"))
         except Exception as e:
             import traceback
-            m = f"Hata: {e}"; kayit.update(durum="hata", mesaj=m); gunluk(traceback.format_exc())
+            m = f"Hata: {e}"; kayit.update(durum="hata", mesaj=m, yuzde=None); gunluk(traceback.format_exc())
         kayit["saat"] = f"{datetime.datetime.now():%H:%M}"
         gunluk(f"[{kayit['ad']}] NOT {kayit['durum'].upper()}: {m}")
 
@@ -80,10 +86,34 @@ threading.Thread(target=_not_isci, daemon=True).start()
 
 
 def zipler():
-    """Zip klasöründeki son kayıtlar (yeniden eskiye)."""
+    """Zip klasöründeki kayıtlar (yeniden eskiye): ad, boyut, süre, transkript ve not durumu."""
+    import zipfile
     kl = k.ayar_oku().get("cikti") or VARS_CIKTI
-    l = sorted(glob.glob(os.path.join(kl, "*.zip")), key=os.path.getmtime, reverse=True)[:30]
-    return [os.path.join(kl, os.path.basename(z)) for z in l]
+    out = []
+    for z in sorted(glob.glob(os.path.join(kl, "*.zip")), key=os.path.getmtime, reverse=True)[:60]:
+        ad = os.path.basename(z)[:-4]
+        b = {"yol": z, "ad": ad, "mb": round(os.path.getsize(z) / 2**20, 1), "transkript": False, "kare": 0, "sure_dk": None,
+             "not": os.path.isdir(os.path.join(kl, ad + "_not")) and any(glob.glob(os.path.join(kl, ad + "_not", "*.md")))}
+        try:
+            with zipfile.ZipFile(z) as f:
+                adlar = f.namelist()
+                b["transkript"] = any(x.endswith(".txt") and "kayit_" not in os.path.basename(x) for x in adlar)
+                b["kare"] = sum(1 for x in adlar if x.endswith(".jpg"))
+                lg = next((x for x in adlar if x.endswith("kayit_log.json")), None)
+                if lg:
+                    j = json.loads(f.read(lg)); b["sure_dk"] = round((j.get("kayit_sn") or 0) / 60)
+        except Exception:
+            pass
+        out.append(b)
+    return out
+
+
+def not_ayari():
+    """Kayıtlı not çıkarma seçimleri (otomatik not için)."""
+    a = k.ayar_oku(); servis = a.get("llm_servis", "yerel")
+    return {"servis": servis, "llm_url": a.get("llm_url", "") if servis == "yerel" else "",
+            "llm_model": a.get(f"llm_model_{servis}", nc.CEVRIMICI[servis]["model"]) if servis in nc.CEVRIMICI else a.get("llm_model", nc.VARS_MODEL),
+            "kareleri_oku": a.get("llm_kareleri_oku", True)}
 
 
 def llm(servis=None, url=None):
@@ -93,7 +123,7 @@ def llm(servis=None, url=None):
     url = a.get("llm_url", "") if url is None else url
     if servis in nc.CEVRIMICI:
         b = nc.CEVRIMICI[servis]
-        liste = [{"ad": b["model"], "aciklama": "önerilen", "hazir": True, "gorsel": True}]
+        liste = [{"ad": m, "aciklama": d, "hazir": True, "gorsel": True} for m, d in b["modeller"]]
         secili = a.get(f"llm_model_{servis}", b["model"])
         anahtar_var = bool(a.get(f"anahtar_{servis}") or os.environ.get(b["ortam"]))
     else:
@@ -157,7 +187,7 @@ def cihazlar():
             "sec": {"mik": a.get("mik") if a.get("mik") in mik else vm, "hop": a.get("hop") if a.get("hop") in hop else vh,
                     "ekr": a.get("ekr", k.YOK), "kuyruk": a.get("kuyruk", k.VARS_KUYRUK), "sonra": a.get("sonra", "zip"),
                     "dokum": a.get("dokum", "mac"), "model": a.get("model", next(iter(ki.MODELLER))),
-                    "aralik": a.get("aralik", 10), "cikti": a.get("cikti", VARS_CIKTI)},
+                    "aralik": a.get("aralik", 10), "cikti": a.get("cikti", VARS_CIKTI), "otomatik_not": a.get("otomatik_not", False)},
             "modeller": list(ki.MODELLER),
             "win": not k.MAC}  # Mac'e özel seçenekler (kuyruk, komut) yalnızca Mac'te
 
@@ -165,8 +195,9 @@ def cihazlar():
 def baslat(a):
     if D["kayitlar"] or D["mesgul"] or D["durduruluyor"]: return "Zaten çalışıyor."
     if a["mik"] == k.YOK and a["hop"] == k.YOK: return "En az bir ses kaynağı seç."
+    a["otomatik_not"] = bool(a.get("otomatik_not"))
     a["aralik"] = max(2, int(a.get("aralik") or 10))
-    k.ayar_yaz({**k.ayar_oku(), **{x: a[x] for x in ("mik", "hop", "ekr", "kuyruk", "sonra", "dokum", "model", "aralik", "cikti")}})
+    k.ayar_yaz({**k.ayar_oku(), **{x: a[x] for x in ("mik", "hop", "ekr", "kuyruk", "sonra", "dokum", "model", "aralik", "cikti", "otomatik_not")}})
     D["gecici"], D["bas"], D["ayar"] = tempfile.mkdtemp(prefix="toplanti_"), datetime.datetime.now(), a
     # Mac: BlackHole'a ses gitsin diye çıkışı Multi-Output'a al, bitince geri dön
     D["eski_cikis"] = None
@@ -258,6 +289,7 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/durum": self.yanit(durum())
         elif self.path == "/isler": self.yanit(ISLER_LISTE[:20])
         elif self.path == "/llm": self.yanit(llm())
+        elif self.path == "/zipler": self.yanit(zipler())
         else: self.send_error(404)
 
     def do_POST(self):
@@ -267,6 +299,15 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/baslat": self.yanit({"hata": baslat(a)})
         elif self.path == "/durdur": self.yanit({"hata": durdur()})
         elif self.path == "/not_cikar": self.yanit({"hata": not_baslat(a)})
+        elif self.path == "/ac":
+            y = os.path.realpath(a.get("yol", ""))
+            kl = os.path.realpath(k.ayar_oku().get("cikti") or VARS_CIKTI)
+            if not y.startswith(kl + os.sep): return self.yanit({"hata": "yalnızca zip klasöründekiler açılabilir"})
+            if os.path.exists(y):
+                import subprocess
+                if k.WIN: os.startfile(y)
+                else: subprocess.Popen(["open" if k.MAC else "xdg-open", y])
+            self.yanit({"hata": None if os.path.exists(y) else "bulunamadı"})
         elif self.path == "/llm": self.yanit(llm(a.get("servis"), a.get("url")))
         elif self.path == "/dokum_iptal":
             e = IPTALLER.get(a.get("ad"))

@@ -154,8 +154,8 @@ def cuda_dll_yollari():
             except Exception: pass
 
 
-def dok(ses, model, iptal=None):
-    """Segment listesi [(bas, son, metin)] ve ayrıntı sözlüğü döndürür."""
+def dok(ses, model, iptal=None, ilerleme=None):
+    """Segment listesi [(bas, son, metin)] ve ayrıntı sözlüğü döndürür. ilerleme(oran): 0..1 arası canlı ilerleme."""
     t0 = time.time()
     if not MLX:
         cuda_dll_yollari()
@@ -171,10 +171,13 @@ def dok(ses, model, iptal=None):
             m = WhisperModel(yol, device=cihaz, compute_type=tur, **({"cpu_threads": max(2, (os.cpu_count() or 4) - 2)} if cihaz == "cpu" else {}))  # kayıt için çekirdek bırak
             it, _ = m.transcribe(wav, language="tr", condition_on_previous_text=False, vad_filter=True,
                                  beam_size=5, word_timestamps=True, initial_prompt=terimler(), **ek)
-            out = []
+            out, toplam = [], max(1.0, len(wav) / 16000)
             for s in it:
                 if iptal is not None and iptal.is_set(): raise Iptal()
                 out.append((s.start, s.end, s.text.strip()))
+                if ilerleme:
+                    try: ilerleme(min(1.0, s.end / toplam))
+                    except Exception: pass
             return out
 
         # NVIDIA kart + ToplantiKaydi_GPU.zip varsa ekran kartı, yoksa (ya da hata olursa) CPU
@@ -195,12 +198,28 @@ def dok(ses, model, iptal=None):
             seg = calistir("cpu", "int8")
             motor = "faster-whisper (CPU int8)"
     else:
-        import mlx_whisper
+        import mlx_whisper, importlib, types
+        mt = importlib.import_module("mlx_whisper.transcribe")
+        eski_tqdm = mt.tqdm
+        if ilerleme:  # mlx_whisper'ın kendi ilerleme çubuğunu dinle (ekrana basmadan)
+            class T(eski_tqdm.tqdm):
+                def __init__(self, *a, **k):
+                    k["disable"], k["file"] = False, open(os.devnull, "w")
+                    super().__init__(*a, **k)
+                def update(self, n=1):
+                    r = super().update(n)
+                    try: ilerleme(min(1.0, self.n / max(1, self.total or 1)))
+                    except Exception: pass
+                    return r
+            mt.tqdm = types.SimpleNamespace(tqdm=T)
         t1 = time.time()
-        r = mlx_whisper.transcribe(ses, path_or_hf_repo=MODELLER[model][0], language="tr",
+        try:
+          r = mlx_whisper.transcribe(ses, path_or_hf_repo=MODELLER[model][0], language="tr",
                                    condition_on_previous_text=False, word_timestamps=True,
                                    hallucination_silence_threshold=2, verbose=None,
                                    initial_prompt=terimler())
+        finally:
+            mt.tqdm = eski_tqdm
         seg = [(s["start"], s["end"], s["text"].strip()) for s in r["segments"]]
         motor = "mlx_whisper (Apple GPU)"
     seg = [s for s in seg if s[2] and not any(u in s[2].replace("İ", "i").replace("I", "ı").lower() for u in UYDURMA)]
@@ -263,11 +282,13 @@ def bitir(gecici, bas, bit, ayar, durum):
     if ayar.get("dokum") == "burada" and not (iptal and iptal.is_set()):
         log["dokum"] = {"yer": "burada"}
         tum = []
-        for h in sesler:
+        for n, h in enumerate(sesler):
             etiket = "Diğerleri" if h.endswith("-diger.wav") else "Ben"
-            durum(f"Yazıya dökülüyor: {etiket} ({ayar['model']})… bu biraz sürebilir")
+            msj = f"Yazıya dökülüyor: {etiket} ({ayar['model']})"
+            durum(msj, 100 * n // len(sesler))
             try:
-                seg, bilgi = dok(h, ayar["model"], iptal)
+                seg, bilgi = dok(h, ayar["model"], iptal,
+                                 lambda o, n=n, msj=msj: durum(msj, int(100 * (n + o) / len(sesler))))
             except Iptal:
                 log["dokum"] = {"yer": "mac (burada başlandı, kullanıcı durdurdu)"}; tum = None; break
             except Exception as e:
