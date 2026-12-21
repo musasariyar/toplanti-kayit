@@ -5,7 +5,7 @@ Kullanım:
 Her model ayrı süreçte çalışır (bellek ölçümü temiz olsun diye). Sonuçlar <ad>_kiyas/ altına yazılır:
   <model>.md, sonuc.json
 """
-import json, os, resource, shutil, subprocess, sys, time
+import json, os, shutil, subprocess, sys, time
 
 BURASI = os.path.dirname(os.path.abspath(__file__))
 
@@ -13,7 +13,7 @@ BURASI = os.path.dirname(os.path.abspath(__file__))
 def tek(zip_yol, hedef, cikti_kl):
     import not_cikar as nc
     servis, model = (hedef.split(":", 1) if ":" in hedef else ("yerel", hedef))
-    a = json.load(open(os.path.join(BURASI, "ayarlar.json"))) if os.path.exists(os.path.join(BURASI, "ayarlar.json")) else {}
+    a = json.load(open(os.path.join(BURASI, "ayarlar.json"), encoding="utf-8")) if os.path.exists(os.path.join(BURASI, "ayarlar.json")) else {}
     adimlar, t0 = [], time.time()
 
     def durum(m, y=None):
@@ -26,7 +26,11 @@ def tek(zip_yol, hedef, cikti_kl):
     except Exception as e:
         hata, klasor = repr(e), None
     sure = time.time() - t0
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**30 if sys.platform == "darwin" else 2**20)
+    try:
+        import resource  # Windows'ta yok
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**30 if sys.platform == "darwin" else 2**20)
+    except ImportError:
+        rss = 0
     md = None
     if klasor:  # cikar() notun .md yolunu döndürür
         md = os.path.join(cikti_kl, hedef.replace(":", "_").replace("/", "_") + ".md")
@@ -34,7 +38,7 @@ def tek(zip_yol, hedef, cikti_kl):
     # model indirme süresi ölçüme girmesin diye ayrı tutulur
     indirme = sum(1 for _, _, m in adimlar if "indiriliyor" in m)
     return {"model": hedef, "servis": servis, "sure_sn": round(sure, 1), "tepe_bellek_gb": round(rss, 2),
-            "karakter": len(open(md).read()) if md else 0, "hata": hata, "indirdi": bool(indirme), "adimlar": adimlar}
+            "karakter": len(open(md, encoding="utf-8").read()) if md else 0, "hata": hata, "indirdi": bool(indirme), "adimlar": adimlar}
 
 
 def main():
@@ -44,13 +48,14 @@ def main():
     zip_yol, modeller = sys.argv[1], sys.argv[2:]
     cikti = zip_yol[:-4] + "_kiyas"; os.makedirs(cikti, exist_ok=True)
     yol = os.path.join(cikti, "sonuc.json")
-    sonuc = json.load(open(yol)) if os.path.exists(yol) else {}
+    sonuc = json.load(open(yol, encoding="utf-8")) if os.path.exists(yol) else {}
     for m in modeller:
         print(f"== {m}", flush=True)
-        p = subprocess.run([sys.executable, __file__, "--tek", zip_yol, m, cikti], capture_output=True, text=True, cwd=BURASI)
+        p = subprocess.run([sys.executable, __file__, "--tek", zip_yol, m, cikti], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=BURASI,
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         satir = [l for l in p.stdout.splitlines() if l.startswith("SONUC ")]
         r = json.loads(satir[-1][6:]) if satir else {"model": m, "hata": (p.stderr or p.stdout)[-600:]}
-        sonuc[m] = r; json.dump(sonuc, open(yol, "w"), ensure_ascii=False, indent=1)
+        sonuc[m] = r; json.dump(sonuc, open(yol, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print(f"   süre {r.get('sure_sn')} sn, bellek {r.get('tepe_bellek_gb')} GB, {r.get('karakter')} karakter, hata: {r.get('hata')}", flush=True)
 
 
