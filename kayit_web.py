@@ -68,7 +68,7 @@ class Is:  # kayit_arayuz.Uygulama.birlestir'in beklediği arayüz
         self.kuyruk, self.sonra = Deger(a["kuyruk"]), Deger(a["sonra"])
     def after(self, _, f): f()
     def bitti(self, d, m): D["mesaj"], D["mesgul"] = m, False
-    claude_tetikle = k.Uygulama.claude_tetikle
+    komut_calistir = k.Uygulama.komut_calistir
 
 
 def com_hazirla():
@@ -94,7 +94,7 @@ def cihazlar():
                     "dokum": a.get("dokum", "mac"), "model": a.get("model", next(iter(ki.MODELLER))),
                     "aralik": a.get("aralik", 10), "cikti": a.get("cikti", VARS_CIKTI)},
             "modeller": list(ki.MODELLER),
-            "win": not k.MAC}  # Mac'e özel seçenekler (kuyruk, claude) yalnızca Mac'te
+            "win": not k.MAC}  # Mac'e özel seçenekler (kuyruk, komut) yalnızca Mac'te
 
 
 def baslat(a):

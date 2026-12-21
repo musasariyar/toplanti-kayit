@@ -87,7 +87,8 @@ Paketin içindeki `uygulama\` klasörü bu repodur. Paket büyük olduğu için 
     - `kareler/`
     - `kayit_log.json`
     - Yazıya döküm burada yapıldıysa `.txt` (`[SS:DD:ss] Ben/Diğerleri: …`) ve `.srt`
-  - Mac'teki diğer iki seçenek (kuyruğa bırakma, otomatik işleme) yazarın kendi not akışına bağlıdır; kullanmıyorsan *Zip hazırla* yeterli.
+  - *Kuyruk klasörüne bırak* (Mac): sesler tek `.mkv` olarak bir klasöre konur; o klasörü izleyen kendi betiğin işleyebilir.
+  - *Kayıt sonrası komutu çalıştır* (Mac): uygulama klasöründeki `sonra_komut.txt` (ya da `TOPLANTI_SONRASI_KOMUT` ortam değişkeni) içindeki komut çalıştırılır; `{dosya}` kayıt dosyasının yoluyla değiştirilir. Örnek: `python not_cikar.py {dosya}`. Bu dosya kişiye özel olduğu için repoya girmez.
 - **Yazıya döküm**: *Sonra* (zip'e yalnızca ses ve kareler girer) ya da *Bu bilgisayarda* (kayıt bitince).
 - **Terim listesi (isteğe bağlı):** Uygulamanın yanına ya da bir üst klasöre konan `terimler.txt`, Whisper'a ipucu olarak verilir. Ürün ve kişi adları gibi yanlış duyulan terimler için kullanılır. Kişiye özel olduğu için repoya girmez.
 

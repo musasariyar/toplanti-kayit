@@ -1,6 +1,6 @@
 """Toplantı kayıt arayüzü (Mac + Windows).
 Mikrofon ve hoparlör/sistem sesi seçilir, Başlat/Durdur ile kaydedilir. Bitince iki ses tek parçaya
-karıştırılıp 'YYYY-MM-DD HH-MM-SS.mkv' adıyla kuyruk klasörüne konur (ssd_kuyruk.sh bu adı tanır).
+karıştırılıp 'YYYY-MM-DD HH-MM-SS.mkv' adıyla kuyruk klasörüne konur (klasörü izleyen bir betik işleyebilir).
   Mac:     ffmpeg + avfoundation. Sistem sesi için BlackHole 2ch (Multi-Output Device) gerekir.
   Windows: Python 'soundcard' paketi (WASAPI; hoparlör loopback) + ffmpeg.
 Ayarlar ayarlar.json'da saklanır (kuyruk klasörü, son seçilen cihazlar).
@@ -18,8 +18,10 @@ MAC = sys.platform == "darwin"  # Mac: ffmpeg/avfoundation; Windows ve Linux: so
 BURASI = os.path.dirname(os.path.abspath(__file__))
 AYAR = os.path.join(BURASI, "ayarlar.json")
 FFMPEG = shutil.which("ffmpeg") or ("/opt/homebrew/bin/ffmpeg" if not WIN else "ffmpeg")
-VARS_KUYRUK = os.path.expanduser("~/Movies/ssd_kopya") if not WIN else os.path.expanduser("~/Videos/toplanti_kuyruk")
-PROJE = os.path.expanduser("~/toplanti-notlari")
+VARS_KUYRUK = os.path.expanduser("~/Movies/toplanti_kuyruk") if not WIN else os.path.expanduser("~/Videos/toplanti_kuyruk")
+# Kayıt bitince çalışacak isteğe bağlı komut: sonra_komut.txt (repoya girmez) ya da TOPLANTI_SONRASI_KOMUT.
+# {dosya} kayıt dosyasının yoluyla değiştirilir. Örnek: python not_cikar.py {dosya}
+SONRA_KOMUT = os.path.join(BURASI, "sonra_komut.txt")
 YOK = "(kaydetme)"
 
 
@@ -212,8 +214,8 @@ class Uygulama(tk.Tk):
         ttk.Label(f, text="Kayıt bitince:").grid(row=r, column=0, sticky="nw", pady=(8, 0))
         self.sonra = tk.StringVar(value=self.a.get("sonra", "kuyruk"))
         k = ttk.Frame(f); k.grid(row=r, column=1, columnspan=2, sticky="w", pady=(8, 0)); r += 1
-        ttk.Radiobutton(k, text="Kuyruğa bırak (ssd_kuyruk.sh işler)", variable=self.sonra, value="kuyruk").pack(anchor="w")
-        ttk.Radiobutton(k, text="Kuyruğa koyma, Claude'u hemen çalıştır (claude -p)", variable=self.sonra, value="claude").pack(anchor="w")
+        ttk.Radiobutton(k, text="Kuyruğa bırak", variable=self.sonra, value="kuyruk").pack(anchor="w")
+        ttk.Radiobutton(k, text="Kuyruğa koyma, kayıt sonrası komutu çalıştır", variable=self.sonra, value="komut").pack(anchor="w")
         ttk.Radiobutton(k, text="Sadece kaydet", variable=self.sonra, value="yok").pack(anchor="w")
 
         b = ttk.Frame(f); b.grid(row=r, column=0, columnspan=3, pady=10); r += 1
@@ -270,7 +272,7 @@ class Uygulama(tk.Tk):
         g = self.gecici
         sesler = [s for s in [os.path.join(g, "diger.wav"), os.path.join(g, "ben.wav")] if os.path.exists(s) and os.path.getsize(s) > 1000]
         ekran = os.path.join(g, "ekran.mp4")
-        # claude seçeneğinde kuyruğa konmaz (iki kez işlenmesin)
+        # komut seçeneğinde kuyruğa konmaz (iki kez işlenmesin)
         hedef_dir = self.kuyruk.get() if self.sonra.get() == "kuyruk" else os.path.join(os.path.expanduser("~/Movies" if not WIN else "~/Videos"), "toplanti_kayit")
         os.makedirs(hedef_dir, exist_ok=True)
         ad = f"{bz:%Y-%m-%d %H-%M-%S}.mkv"
@@ -298,20 +300,20 @@ class Uygulama(tk.Tk):
         shutil.move(cikis, son)
         shutil.rmtree(g, ignore_errors=True)
         mesaj = f"Bitti: {son}\nAyrı sesler: {arsiv}"
-        if self.sonra.get() == "claude":
-            mesaj += "\n" + self.claude_tetikle(son)
+        if self.sonra.get() == "komut":
+            mesaj += "\n" + self.komut_calistir(son)
         self.after(0, lambda: self.bitti(son, mesaj))
 
-    def claude_tetikle(self, dosya):
-        claude = shutil.which("claude")
-        if not claude: return "claude komutu bulunamadı; kayıt kuyrukta bekliyor."
-        istem = (f"Yeni toplantı kaydı: '{dosya}'. toplanti-notlari skill'ini ve .not_brief.md kurallarını izleyerek "
-                 f"yazıya dök, Türkçe notu çıkar ve doğru cikti/<Konu>/Part-N_... yerine yerleştir. "
-                 f"İşin bitince dosyayı kuyruk klasöründen kaldır ki tekrar işlenmesin.")
-        log = os.path.join(os.path.dirname(dosya), os.path.basename(dosya)[:-4] + "_claude.log")
-        subprocess.Popen([claude, "-p", istem, "--permission-mode", "acceptEdits"], cwd=PROJE if os.path.isdir(PROJE) else None,
-                         stdout=open(log, "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-        return f"Claude arka planda çalışıyor (günlük: {log})."
+    def komut_calistir(self, dosya):
+        komut = os.environ.get("TOPLANTI_SONRASI_KOMUT", "")
+        if not komut and os.path.exists(SONRA_KOMUT):
+            with open(SONRA_KOMUT, encoding="utf-8") as f: komut = f.read().strip()
+        if not komut: return "Kayıt sonrası komut tanımlı değil (sonra_komut.txt); kayıt yerinde bekliyor."
+        import shlex
+        tam = komut.replace("{dosya}", shlex.quote(dosya) if not WIN else f'"{dosya}"')
+        log = os.path.join(os.path.dirname(dosya), os.path.basename(dosya)[:-4] + "_komut.log")
+        subprocess.Popen(tam, shell=True, cwd=BURASI, stdout=open(log, "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        return f"Kayıt sonrası komut arka planda çalışıyor (günlük: {log})."
 
     def bitti(self, dosya, mesaj):
         self.durum.set(mesaj); self.bas["state"] = "normal"

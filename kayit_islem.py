@@ -1,7 +1,7 @@
 """Kayıt sırası ekran kareleri + kayıt sonrası işleme (Mac + Windows).
 Kayıt bitince: sesler '<ad>-diger.wav' / '<ad>-ben.wav', kareler 'kareler/SS-DD-ss.jpg' (saat), isteğe bağlı
 yazıya döküm ('<ad>.txt' + '<ad>.srt') ve 'kayit_log.json' tek bir '<ad>.zip' içine konur.
-Zip Mac'te Claude'a verilir; transkript varsa yeniden yazıya dökülmez.
+Zip, not çıkarmak için olduğu gibi kullanılabilir; transkript varsa yeniden yazıya dökmek gerekmez.
 Her kaydın özeti ayrıca uygulama klasöründeki 'kayit_gunlugu.jsonl' dosyasına eklenir (Mac/Windows karşılaştırması için).
 """
 import datetime, glob, json, os, platform, shutil, subprocess, sys, time, zipfile
