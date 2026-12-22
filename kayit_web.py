@@ -319,7 +319,7 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/cihazlar": self.yanit(cihazlar())
         elif self.path == "/seviye": self.yanit(durum().get("seviye", {}))
         elif self.path == "/durum": self.yanit(durum())
-        elif self.path == "/isler": self.yanit(ISLER_LISTE[:20])
+        elif self.path == "/isler": self.yanit([i for i in ISLER_LISTE if i.get("durum") not in ("bitti", "hata")] + [i for i in ISLER_LISTE if i.get("durum") in ("bitti", "hata")][:20])  # süren/bekleyenlerin hepsi
         elif self.path == "/llm": self.yanit(llm())
         elif self.path == "/zipler": self.yanit(zipler())
         elif self.path == "/video_klasoru": self.yanit({"yol": k.ayar_oku().get("video_klasoru", "")})
