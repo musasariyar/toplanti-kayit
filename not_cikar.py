@@ -475,6 +475,9 @@ def transkript(klasor, ad, whisper_model, durum):
                         lambda o, n=n, msj=msj: durum(f"{msj} – bu kanal %{int(o * 100)}", int(DOKUM_PAYI * (n + o) / len(sesler))))
         kayma = log.get("dosyalar", {}).get("ben" if etiket == "Ben" else "diger", {}).get("baslama_gecikmesi_sn", 0)
         tum += [(a + kayma, etiket, t) for a, _, t in seg]
+    if not tum and sesler and glob.glob(os.path.join(klasor, "kareler", "*.jpg")):  # sessiz ama ekran kaydı var: kare notu
+        tum = [(0, "Bilgi", "Kayıtta konuşma yok (ses sessiz). Not yalnızca ekran karelerinden çıkarılacak; "
+                            "ekranda görüleni anlat, konuşma ya da karar uydurma.")]
     if not tum:
         raise RuntimeError("Kayıtta konuşma bulunamadı (ses kanalları sessiz)." if sesler else "Zip'te transkript ya da ses dosyası bulunamadı.")
     tum.sort()
