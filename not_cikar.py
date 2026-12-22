@@ -344,7 +344,13 @@ def sor_cli(saglayici, model, sistem, metin, resimler):
         istem += "\n\nYalnızca notun Markdown metnini yaz; dosya oluşturma, komut çalıştırma."
         arg.append("-")
     ortam = {k: v for k, v in os.environ.items() if not (k.startswith("CLAUDE") or k == "ANTHROPIC_BASE_URL")}
-    r = subprocess.run(arg, input=istem, capture_output=True, text=True, encoding="utf-8", cwd=kl, timeout=3600, env=ortam)
+    for deneme in range(5):  # bağlantı kopması gibi geçici hatalarda bekleyip yeniden dene (limit hatasında denemez)
+        r = subprocess.run(arg, input=istem, capture_output=True, text=True, encoding="utf-8", cwd=kl, timeout=3600, env=ortam)
+        c = (r.stderr or "") + (r.stdout or "")
+        if not r.returncode or "limit" in c.lower() or not any(k in c for k in ("ECONNRESET", "Connection", "timed out", "ETIMEDOUT", "overloaded", "529", "503")):
+            break
+        print(f"Bağlantı hatası, {60 * (deneme + 1)} sn sonra yeniden denenecek ({deneme + 1}/4)…", flush=True)
+        time.sleep(60 * (deneme + 1))
     if r.returncode:
         cikis = r.stderr or r.stdout
         hata = " ".join(l for l in cikis.splitlines() if "rror" in l)[-400:] or cikis[-300:]
@@ -711,8 +717,16 @@ def _cikar_cevrimici(yol, saglayici, model, anahtar, whisper_model, durum, t0):
         raise RuntimeError(f"{bilgi['ad']} için API anahtarı gerekli (arayüzden gir ya da {bilgi['ortam']} ortam değişkeni).")
     durum("Zip açılıyor…", 0)
     klasor, ad = ac(yol, durum)
-    metin = "\n".join(temizle(transkript(klasor, ad, whisper_model or next(iter(ki.MODELLER)), durum)))
     hedef = not_klasoru(yol)
+    onbellek = os.path.join(hedef, ".whisper_onbellek.txt")  # not aşaması hata verirse döküm baştan yapılmasın
+    if not transkript_var(klasor) and os.path.exists(onbellek) and os.path.getsize(onbellek):
+        shutil.copy2(onbellek, os.path.join(klasor, ad + ".txt")); durum("Önceki döküm kullanılıyor…", DOKUM_PAYI)
+    ham = transkript(klasor, ad, whisper_model or next(iter(ki.MODELLER)), durum)
+    try:
+        os.makedirs(hedef, exist_ok=True)
+        with open(onbellek, "w", encoding="utf-8") as f: f.write(ham)
+    except OSError: pass
+    metin = "\n".join(temizle(ham))
     os.makedirs(os.path.join(hedef, "kareler"), exist_ok=True)
     kare_satir, resimler = [], []
     # Claude Code / Codex kareleri kendisi okur ve abonelikten düşer: daha çok kare, daha hassas değişim eşiği
